@@ -10,10 +10,6 @@ import scala.collection.immutable.ListMap
   *   the `data` output expression.
   * @param valid
   *   the `valid` output expression.
-  * @param accumulators
-  *   the set of accumulators, each of which will generate a register. Each
-  *   accumulator has a name, initial value, and an expression to calculate the
-  *   next value.
   * @param producers
   *   the producer streams that feed into this component. Each producer has a
   *   name, the stream itself, and a `ready` expression.
@@ -25,7 +21,16 @@ import scala.collection.immutable.ListMap
 case class GenStmBuild(
     data: Expr,
     valid: Expr,
-    accumulators: Map[Param, Accumulator],
-    producers: Map[Param, (Param, Expr)],
-    intermediates: ListMap[Param, Intermediate]
-)
+    intermediates: ListMap[Param, Intermediate],
+    // TODO: Define some kind of ProducerIntermediate and then get rid of this list of producers?
+    producers: Map[Param, (Param, Expr)]
+) {
+
+  def freeVars: Set[Param] = {
+    this.data.freeVars
+      .++(this.valid.freeVars)
+      .++(this.intermediates.values.flatMap(_.freeVars))
+      .++(this.producers.flatMap({ case (_, (_, ready)) => ready.freeVars }))
+      .diff(this.intermediates.keySet ++ this.producers.keySet)
+  }
+}

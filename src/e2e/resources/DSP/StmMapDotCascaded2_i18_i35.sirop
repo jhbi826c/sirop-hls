@@ -1,0 +1,24 @@
+const N: u32 = 4
+const M: u32 = 10
+const PIPELINE: u32 = 1
+const CHUNK: u32 = 3
+
+accelerator[no_handshake, out_name=z_o, head(x_i)=undefined, head(y_i)=undefined]
+foo = (x_i: Stm[Vec[i18, M], N]) => (y_i: Stm[Vec[i18, M], N]) =>
+    StmMapDotCascaded2:[i35](x_i.StmCascade2(CHUNK), y_i.StmCascade2(CHUNK), PIPELINE, CHUNK)
+
+assert {
+    x_i = [
+        [-3:i18, -2:i18, 9:i18, -6:i18, 5:i18, -9:i18, 0:i18, 1:i18, -10:i18, -4:i18]v,
+        [-9:i18, -3:i18, 6:i18, 3:i18, -10:i18, 7:i18, 3:i18, 0:i18, 2:i18, 3:i18]v,
+        [-2:i18, -7:i18, 10:i18, 6:i18, -3:i18, -4:i18, -8:i18, -4:i18, -6:i18, 4:i18]v,
+        [4:i18, 9:i18, -8:i18, -7:i18, -3:i18, -3:i18, 2:i18, -7:i18, -3:i18, -7:i18]v
+    ]s,
+    y_i = [
+        [-9:i18, -7:i18, -6:i18, -1:i18, -4:i18, -2:i18, 4:i18, -8:i18, 3:i18, -9:i18]v,
+        [-9:i18, 10:i18, -6:i18, -10:i18, -9:i18, -7:i18, 0:i18, -7:i18, -5:i18, -8:i18]v,
+        [8:i18, -7:i18, 7:i18, 10:i18, 4:i18, 1:i18, -5:i18, 5:i18, -9:i18, 8:i18]v,
+        [-2:i18, -2:i18, 1:i18, -8:i18, -3:i18, 7:i18, -8:i18, 3:i18, -4:i18, 4:i18]v
+    ]s
+}
+yields [-11:i35, -8:i35, 253:i35, -43:i35]s

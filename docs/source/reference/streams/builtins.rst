@@ -16,7 +16,7 @@ Creating Streams
 
         Creates a stream of length ``n`` whose elements are all the constant ``k``.
 
-        .. literalinclude:: /code-examples/reference/StmCst.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmCst.repl.txt
 
 .. only:: not handshake
 
@@ -24,7 +24,7 @@ Creating Streams
 
         Creates a stream of ``n`` integers starting at ``init`` and increasing by ``delta``.
 
-        .. literalinclude:: /code-examples/reference/StmCount.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmCount.repl.txt
 
 .. only:: not handshake
 
@@ -36,7 +36,7 @@ Creating Streams
         ..
             TODO: try to fit example on one line
 
-        .. literalinclude:: /code-examples/reference/StmCount2D.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmCount2D.repl.txt
 
         .. NOTE::
             The REPL prints a 1-dimensional stream due to :ref:`stream flattening <stream-flattening>`.
@@ -66,7 +66,7 @@ Transforming Streams Elementwise
 
         Applies function ``f`` elementwise to stream ``s``.
 
-        .. literalinclude:: /code-examples/reference/StmMap.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMap.repl.txt
 
         .. seealso::
 
@@ -77,11 +77,11 @@ Combining Multiple Streams
 
 .. only:: not handshake
 
-    .. function:: StmConcat(s1: Stm[T, n], s2: Stm[T, m], head: T = undefined): Stm[T, n+m]
+    .. function:: StmConcat(s1: Stm[T, n], s2: Stm[T, m], head: ~T = undefined): Stm[T, n+m]
 
         Concatenates two streams.
 
-        .. literalinclude:: /code-examples/reference/StmConcat.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmConcat.repl.txt
 
 .. only:: not handshake
 
@@ -89,7 +89,7 @@ Combining Multiple Streams
 
         Pairs up the elements of two streams.
 
-        .. literalinclude:: /code-examples/reference/StmZip.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmZip.repl.txt
 
         .. seealso::
 
@@ -104,7 +104,7 @@ Combining Multiple Streams
         ..
             TODO: simplify example so it fits on one line?
 
-        .. literalinclude:: /code-examples/reference/StmMap2.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMap2.repl.txt
 
         .. seealso::
 
@@ -120,7 +120,7 @@ Sliding Windows
         Produces a stream of sliding windows over stream ``s``.
         Each window has size ``w``.
 
-        .. literalinclude:: /code-examples/reference/StmSlide.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSlide.repl.txt
 
 Aggregation
 -----------
@@ -131,11 +131,11 @@ Aggregation
 
         Returns ``true`` if all elements in the :ref:`logical part <physical-logical-stream>` of stream ``s`` are ``true``.
 
-        .. literalinclude:: /code-examples/reference/StmAll.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmAll.repl.txt
 
         When applied to an empty stream, :func:`StmAll` returns ``true``.
 
-        .. literalinclude:: /code-examples/reference/StmAll_empty.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmAll_empty.repl.txt
 
         .. seealso::
 
@@ -147,11 +147,11 @@ Aggregation
 
         Returns ``true`` if any elements in the :ref:`logical part <physical-logical-stream>` of stream ``s`` are ``true``.
 
-        .. literalinclude:: /code-examples/reference/StmAny.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmAny.repl.txt
 
         When applied to an empty stream, :func:`StmAny` returns ``false``.
 
-        .. literalinclude:: /code-examples/reference/StmAny_empty.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmAny_empty.repl.txt
 
         .. seealso::
 
@@ -163,17 +163,17 @@ Aggregation
 
         Returns the sum of the elements in the :ref:`logical part <physical-logical-stream>` of stream ``s``.
 
-        .. literalinclude:: /code-examples/reference/StmSum.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSum.repl.txt
 
         When applied to an empty stream, :func:`StmSum` returns 0.
 
-        .. literalinclude:: /code-examples/reference/StmSum_empty.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSum_empty.repl.txt
 
         .. WARNING::
             Beware of `overflow <https://en.wikipedia.org/wiki/Integer_overflow>`!
             The sum is performed with the same type as the inputs.
 
-        .. literalinclude:: /code-examples/reference/StmSum_overflow.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSum_overflow.repl.txt
 
         .. seealso::
 
@@ -188,11 +188,11 @@ Aggregation
 
         For example, for a 3-element stream ``[x1, x2, x3]s``, the result will be ``[ f(f(f(z, x1), x2), x3) ]s``
 
-        .. literalinclude:: /code-examples/reference/StmFold.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmFold.repl.txt
 
         Unlike with :func:`StmReduce`, the input stream can be empty.
 
-        .. literalinclude:: /code-examples/reference/StmFold_empty.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmFold_empty.repl.txt
 
         .. seealso::
 
@@ -212,12 +212,12 @@ Aggregation
 
         For example, for a 3-element stream ``[x1, x2, x3]s``, the result will be ``[ f(f(x1, x2), x3) ]s``
 
-        .. literalinclude:: /code-examples/reference/StmReduce.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmReduce.repl.txt
 
         .. WARNING::
             The input stream must be non-empty.
 
-        .. literalinclude:: /code-examples/reference/StmReduce_empty.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmReduce_empty.repl.txt
 
         .. seealso::
 
@@ -232,7 +232,7 @@ Nested Streams
 
         Removes the outermost level of nesting from the given stream.
 
-        .. literalinclude:: /code-examples/reference/StmJoin.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmJoin.repl.txt
 
         .. NOTE::
             The REPL prints 1-dimensional streams in each case due to :ref:`stream flattening <stream-flattening>`.
@@ -247,7 +247,7 @@ Nested Streams
 
         Increases the level of nesting in the given stream.
 
-        .. literalinclude:: /code-examples/reference/StmSplit.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSplit.repl.txt
 
         .. NOTE::
             The REPL prints 1-dimensional streams in each case due to :ref:`stream flattening <stream-flattening>`.
@@ -255,7 +255,7 @@ Nested Streams
         .. WARNING::
             If ``m`` does not divide ``n``, the output stream will be shorter than the input stream.
 
-        .. literalinclude:: /code-examples/reference/StmSplit_not_divisible.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmSplit_not_divisible.repl.txt
 
         .. seealso::
 
@@ -266,65 +266,256 @@ Discarding Parts of a Stream
 
 .. only:: not handshake
 
-    .. function:: StmDrop(s: Stm[T, n], k: I): Stm[T, n-k] :: I is an integer type
+    .. function:: StmDrop(s: Stm[T, n], k: I, head: ~T = undefined): Stm[T, n-k] :: I is an integer type
 
-        Discards ``k`` elements from the :ref:`logical part <physical-logical-stream>` of stream ``s``.
+        Discards the first ``k`` elements from the :ref:`logical part <physical-logical-stream>` of stream ``s``.
 
-        .. literalinclude:: /code-examples/reference/StmDrop.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmDrop.repl.txt
 
         .. WARNING::
             It is an error to drop more than the available number of elements.
 
-        .. literalinclude:: /code-examples/reference/StmDrop_too_many.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmDrop_too_many.repl.txt
 
         .. seealso::
+
+            :func:`StmTakeRight`, if it is easier to say how many elements to *keep* than to say how many to *discard*
+
+            :func:`StmDropRight`, for discarding elements from the end of a stream
 
             :func:`StmTake`, for discarding elements from the end of a stream
 
 .. only:: not handshake
 
-    .. function:: StmTake(s: Stm[T, n], k: I): Stm[T, k] :: I is an integer type
+    .. function:: StmDropRight(s: Stm[T, n], k: I, head: ~T = undefined): Stm[T, n-k] :: I is an integer type
 
-        Changes the length of stream ``s`` to ``k``.
+        .. versionadded:: 2.4.0
 
-        .. literalinclude:: /code-examples/reference/StmTake.repl.txt
+        Discards the last ``k`` elements from the :ref:`logical part <physical-logical-stream>` of stream ``s``.
+
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmDropRight.repl.txt
+
+        .. WARNING::
+            It is an error to drop more than the available number of elements.
+
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmDropRight_too_many.repl.txt
+
+        .. seealso::
+
+            :func:`StmTake`, if it is easier to say how many elements to *keep* than to say how many to *discard*
+
+            :func:`StmDrop`, for discarding elements from the beginning of a stream
+
+            :func:`StmTakeRight`, for discarding elements from the beginning of a stream
+
+.. only:: not handshake
+
+    .. function:: StmTake(s: Stm[T, n], k: I, head: ~T = undefined): Stm[T, k] :: I is an integer type
+
+        .. versionchanged:: 2.4.0
+            Added the ``head`` parameter.
+
+        Returns the first ``k`` elements from the :ref:`logical part <physical-logical-stream>` of stream ``s``, discarding the rest.
+
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmTake.repl.txt
 
         .. WARNING::
             If ``k`` is greater than ``n``, the extra elements will be undefined.
 
-        .. literalinclude:: /code-examples/reference/StmTake_too_many.repl.txt
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmTake_too_many.repl.txt
 
         .. seealso::
 
+            :func:`StmDropRight`, if it is easier to say how many elements to *discard* than to say how many to *keep*
+
+            :func:`StmTakeRight`, for discarding elements from the beginning of a stream
+
             :func:`StmDrop`, for discarding elements from the beginning of a stream
+
+.. only:: not handshake
+
+    .. function:: StmTakeRight(s: Stm[T, n], k: I, head: ~T = undefined): Stm[T, k] :: I is an integer type
+
+        .. versionadded:: 2.4.0
+
+        Returns the last ``k`` elements from the :ref:`logical part <physical-logical-stream>` of stream ``s``, discarding the rest.
+
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmTakeRight.repl.txt
+
+        .. WARNING::
+            If ``k`` is greater than the total length of the stream including the physical prefix, it is an error.
+
+            If ``k`` is greater than the length of the logical part but less than or equal to the total length, you may be able to get away with it.
+            However, the compiler makes no effort to preserve the length of the physical prefix.
+            Ideally, avoid taking more than the length of the logical stream.
+            If you absolutely, positively, definitely need to, then disable optimizations that may shrink the physical prefix (e.g., fusion, shift register shrinking).
+
+        .. literalinclude:: /code-examples/reference/streams/nohandshake/StmTakeRight_too_many.repl.txt
+
+        .. seealso::
+
+            :func:`StmDrop`, if it is easier to say how many elements to *discard* than to say how many to *keep*
+
+            :func:`StmTake`, for discarding elements from the end of a stream
+
+            :func:`StmDropRight`, for discarding elements from the end of a stream
 
 Using Dedicated DSP Blocks
 --------------------------
 
 FPGAs generally have dedicated digital signal processing (DSP) blocks to perform multiplication and accumulation.
-The following stream operators are helpful for taking advantage of this functionality, especially the "systolic mode" on Agilex FPGAs (e.g., https://docs.altera.com/r/docs/683037/24.3.1/agilextm-7-variable-precision-dsp-blocks-user-guide/agilextm-7-variable-precision-dsp-blocks-overview).
+The following stream operators are helpful for taking advantage of this functionality, especially on `Agilex FPGAs <https://docs.altera.com/r/docs/683037/24.3.1/agilextm-7-variable-precision-dsp-blocks-user-guide/agilextm-7-variable-precision-dsp-blocks-overview)>`__.
 
-.. function:: StmMapDot(s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[u44, n] :: I, J, and K are unsigned integer types
-              StmMapDot(s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[i44, n] :: I and J are integer types, and K is an unsigned integer type
+.. function:: StmMapDot:[T = u44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K, cascade: bool = true): Stm[T, n] :: I, J, and K are unsigned integer types; T is an integer type
+              StmMapDot:[T = i44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K, cascade: bool = true): Stm[T, n] :: I, J, and T are integer types; K is an unsigned integer type
+
+    .. versionchanged:: 2.4.0
+        Added the ``cascade`` parameter to select between :func:`StmMapDotCascaded` and :func:`StmMapDotTree`.
+
+    .. versionchanged:: 2.4.0
+        Added the type parameter ``T`` to control the type of the output stream.
 
     Computes the dot product of each vector in ``s1`` with the corresponding vector in ``s2``.
-    This is defined so that the generated VHDL uses the DSPs in systolic mode.
-    ``delay`` is the number of internal registers to enable in the DSPs; increasing this number will increase latency and increase the maximum clock frequency.
 
-    .. literalinclude:: /code-examples/reference/StmMapDot.repl.txt
+    ``delay`` is the number of internal registers to enable in the DSPs.
+    Increasing this number will increase the design's latency and increase its maximum clock frequency.
+    It may also affect the design's resource usage, depending on the context.
 
-.. function:: StmMapDotCascaded(s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[u44, n] :: I and J are unsigned integer types, K is any integer type
-              StmMapDotCascaded(s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[u44, n] :: I, J, and K are integer types
+    ``cascade`` selects between two implementations:
 
-    Like :func:`StmMapDot`, but the input should be cascaded (like the output from :func:`StmCascade`).
-    In other words, :func:`StmMapDot` is equivalent to :func:`StmCascade` followed by :func:`StmMapDotCascaded`.
+    * :func:`StmMapDotCascaded`, which maps to the ``m18x18_systolic`` mode for the Agilex DSPs;
+    * :func:`StmMapDotTree`, which maps to the ``m18x18_sumof2`` mode for the Agilex DSPs followed by an adder tree.
 
-    In systolic mode, each input to the DSP chain must be delayed by one cycle relative to the previous input.
-    :func:`StmMapDotCascaded` behaves the same way.
-    :func:`StmMapDot` is more user-friendly, but :func:`StmMapDotCascaded` gives you more control in case you want to create the input cascade without :func:`StmCascade`.
+    .. WARNING::
+        If the type ``T`` is wider than 44 bits, :func:`StmMapDotCascaded` cannot be implemented using the ``m18x18_systolic`` DSP mode.
+        (44 is the maximum width of the ``chainout`` DSP port in this mode.)
+        In this case, consider setting ``cascade`` to ``false`` instead; :func:`StmMapDotTree` supports wider outputs.
 
-.. function:: StmCascade(s: Stm[Vec[T, m], n]): Stm[Vec[T, m], n]
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDot.repl.txt
+
+    .. WARNING::
+        It must be possible to losslessly convert the input integers to the target type.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDot_invalid_type.repl.txt
+
+    .. seealso::
+
+        :func:`StmMapDotTree`, for the ``m18x18_sumof2`` case
+
+        :func:`StmMapDotCascaded`, for the ``m18x18_systolic`` case
+
+.. function:: StmMapDotTree:[T = u44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n] :: I, J, and K are unsigned integer types; T is an integer type
+              StmMapDotTree:[T = i44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n] :: I, J, and T are integer types; K is an unsigned integer type
+
+    .. versionadded:: 2.4.0
+
+    Computes the dot product of each vector in ``s1`` with the corresponding vector in ``s2``.
+
+    ``delay`` is the number of internal registers to enable in the DSPs.
+    Increasing this number will increase the design's latency and increase its maximum clock frequency.
+    It may also affect the design's resource usage, depending on the context.
+
+    :func:`StmMapDotTree` is implemented so that it maps to the ``m18x18_sumof2`` mode for the Agilex DSPs followed by an adder tree.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotTree.repl.txt
+
+    .. WARNING::
+        It must be possible to losslessly convert the input integers to the target type.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotTree_invalid_type.repl.txt
+
+    .. seealso::
+        :func:`StmMapDot`, which supports other DSP modes
+
+.. function:: StmMapDotCascaded:[T = u44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n+1-m] :: I, J, and K are unsigned integer types; T is an integer type
+              StmMapDotCascaded:[T = i44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n+1-m] :: I, J, and T are integer types; K is an unsigned integer type
+
+    .. versionchanged:: 2.4.0
+        Added the type parameter ``T`` to control the type of the output stream.
+
+    Computes the dot product of each vector in ``s1`` with the corresponding vector in ``s2``.
+    ``s1`` and ``s2`` must be cascaded like the output of :func:`StmCascade`.
+
+    ``delay`` is the number of internal registers to enable in the DSPs.
+    Increasing this number will increase the design's latency and increase its maximum clock frequency.
+    It may also affect the design's resource usage, depending on the context.
+
+    :func:`StmMapDotCascaded` is implemented so that it maps to the ``m18x18_systolic`` mode for the Agilex DSPs.
+    In this mode, each input to the DSPs must be delayed by one clock cycle relative to the previous input.
+
+    .. WARNING::
+        If the type ``T`` is wider than 44 bits, :func:`StmMapDotCascaded` cannot be implemented using the ``m18x18_systolic`` DSP mode.
+        (44 is the maximum width of the ``chainout`` DSP port in this mode.)
+        In this case, consider using :func:`StmMapDotTree` instead, which supports wider outputs.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotCascaded.repl.txt
+
+    :func:`StmMapDot` (with ``cascade = true``) is equivalent to :func:`StmCascade` followed by :func:`StmMapDotCascaded`.
+    It is therefore easier to understand the inputs and outputs of :func:`StmMapDot`.
+    However, in some cases you may be able to find a more resource-efficient way of creating the input cascade.
+    That is why :func:`StmMapDotCascaded` is sometimes useful.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/cascade_without_StmCascade.repl.txt
+
+    .. WARNING::
+        It must be possible to losslessly convert the input integers to the target type.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotCascaded_invalid_type.repl.txt
+
+    .. seealso::
+        :func:`StmMapDot`, which is more user-friendly but may require more registers
+
+.. function:: StmMapDotCascaded2:[T = u44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n-(m-1)/2] :: I, J, and K are unsigned integer types; T is an integer type
+              StmMapDotCascaded2:[T = i44](s1: Stm[Vec[I, m], n], s2: Stm[Vec[J, m], n], delay: K): Stm[T, n-(m-1)/2] :: I, J, and T are integer types; K is an unsigned integer type
+
+    .. versionadded:: 2.4.0
+
+    Computes the dot product of each vector in ``s1`` with the corresponding vector in ``s2``.
+    ``s1`` and ``s2`` must be cascaded like the output of :func:`StmCascade2`.
+
+    ``delay`` is the number of internal registers to enable in the DSPs.
+    Increasing this number will increase the design's latency and increase its maximum clock frequency.
+    It may also affect the design's resource usage, depending on the context.
+
+    :func:`StmMapDotCascaded2` is implemented so that it maps to the ``m18x18_sumof2`` mode for the Agilex DSPs, with the chainin/chainout ports enabled.
+
+    .. WARNING::
+        If the type ``T`` is wider than 64 bits, :func:`StmMapDotCascaded2` cannot be implemented using the ``m18x18_sumof2`` DSP mode.
+        (64 is the maximum width of the ``chainout`` DSP port in this mode.)
+        In this case, consider using :func:`StmMapDotTree` instead, which supports wider outputs.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotCascaded2.repl.txt
+
+    .. WARNING::
+        It must be possible to losslessly convert the input integers to the target type.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmMapDotCascaded2_invalid_type.repl.txt
+
+    .. seealso::
+        :func:`StmMapDotCascaded`, whose inputs should be cascaded using :func:`StmCascade` rather than :func:`StmCascade2`
+
+.. function:: StmCascade(s: Stm[Vec[T, m], n]): Stm[Vec[T, m], n+m-1]
 
     Delays each element of the vector by 1 cycle relative to the previous element.
 
-    .. literalinclude:: /code-examples/reference/StmCascade.repl.txt
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmCascade.repl.txt
+
+    .. seealso::
+        :func:`StmCascade2`, which delays index ``i`` by ``i/2`` cycles
+
+        :func:`StmMapDotCascaded`, which expects its input to be cascaded in this way
+
+.. function:: StmCascade2(s: Stm[Vec[T, m], n]): Stm[Vec[T, m], n+(m-1)/2]
+
+    .. versionadded:: 2.4.0
+
+    Delays index ``i`` in the vector by ``i/2`` cycles.
+
+    In other words, this is like :func:`StmCascade`, but with the stream first being split into chunks of size 2.
+
+    .. literalinclude:: /code-examples/reference/streams/nohandshake/StmCascade2.repl.txt
+
+    .. seealso::
+        :func:`StmCascade`, which delays index ``i`` by ``i`` cycles
+
+        :func:`StmMapDotCascaded2`, which expects its input to be cascaded in this way

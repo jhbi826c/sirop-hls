@@ -3,6 +3,7 @@ package mhir.sugar
 import com.typesafe.scalalogging.Logger
 import mhir.ir.{ExprPrinter => EP, _}
 import mhir.optimize.StmAccRemovalPass
+import mhir.sem.SemanticError
 import mhir.typecheck._
 
 import scala.annotation.elidable
@@ -887,272 +888,112 @@ case class StmCascade(s: Expr)(typ: Type = Missing)
   }
 }
 
-// TODO: Generalize to include pre-adder?
-// TODO: Generalize to allow 27-bit systolic mode?
-case class StmMapDotCascaded(s1: Expr, s2: Expr, delay: Expr)(
-    typ: Type = Missing
-) extends ResolvedSyntaxSugar(s1, s2, delay)(typ) {
+case class StmCascade2(s: Expr, chunkSize: Expr)(typ: Type = Missing)
+    extends ResolvedSyntaxSugar(s, chunkSize)(typ) {
 
-  override def rebuild(typ: Type, newChildren: Seq[Expr]): StmMapDotCascaded = {
+  override def rebuild(typ: Type, newChildren: Seq[Expr]): Expr = {
     newChildren match {
-      case Seq(s1, s2, d) => StmMapDotCascaded(s1, s2, d)(typ)
-      case _              => throw new BadRebuildError(this, newChildren)
+      case Seq(s, c) => StmCascade2(s, c)(typ)
+      case _         => throw new BadRebuildError(this, newChildren)
     }
   }
 
   override def typecheck(
       context: Map[Param, Type],
       constValues: Map[Param, Expr]
-  )(implicit c: Canonicalizer): StmMapDotCascaded = {
-    val s1 = this.s1.tchk(context, constValues)
-    val (elemTyp1, n, m) = s1.typ match {
-      case TyStm(TyVec(t: TyAnyInt, m), n) =>
-        // TODO: Enforce constraint on bitwidth (18 bits?)
-        (t, n, m)
-      case t =>
+  )(implicit c: Canonicalizer): Expr = {
+    val s = this.s.tchk(context, constValues)
+    val (elemTyp, n, m) = s.typ match {
+      case TyStm(TyVec(TyData(t), m), n) => (t, n, m)
+      case typ =>
         throw new TypeError(
-          s"First stream in $className has type $t."
+          s"Input to $className has type $typ."
             + s" Expected a stream of vectors."
         )
     }
-    val s2 = this.s2.tchk(context, constValues)
-    val elemTyp2 = s2.typ match {
-      case TyStm(TyVec(t: TyAnyInt, m2), n2) =>
-        // TODO: Enforce constraint on bitwidth (18 bits?)
-        if (!c.sameLen(n, n2, constValues)) {
+    val chunkSize = {
+      val cs = this.chunkSize.tchk(context, constValues)
+      cs.typ match {
+        case TyTuple() =>
+          SmartDiv(SafeSum(m, C(1)())(), C(2)())().tchk()
+        case _: TyUInt =>
+          cs
+        case typ =>
           throw new TypeError(
-            s"Second stream in $className has length $n2."
-              + s" Expected a stream of length $n.",
-            TypeChecker.relevantBindingsE(constValues, n, n2)
+            s"Chunk size in $className has type $typ." +
+              " Expected an unsigned integer or ()."
           )
-        }
-        if (!c.sameLen(m, m2, constValues)) {
-          throw new TypeError(
-            s"Second stream in $className contains vectors of length $m2."
-              + s" Expected vectors of length $m.",
-            TypeChecker.relevantBindingsE(constValues, m, m2)
-          )
-        }
-        t
-      case t =>
-        throw new TypeError(
-          s"Second stream in $className has type $t." +
-            s" Expected a stream of vectors."
-        )
+      }
     }
-    val delay = this.delay.tchk(context, constValues).expectUInt()
-    val outElemTyp = (elemTyp1, elemTyp2) match {
-      case (_: TyUInt, _: TyUInt) => U44
-      case _                      => I44
-      // TODO: What if the operands don't fit in u44/i44?
-      //       Or what if we're not targeting an Agilex 7 device and therefore 44 bits is not applicable?
-    }
-    if (!ReshapeData.canReshape(elemTyp1, outElemTyp, constValues)) {
-      throw new TypeError(
-        s"Elements of type $elemTyp1 in first stream cannot be reshaped to $outElemTyp.",
-        TypeChecker.relevantBindings(constValues, elemTyp1, outElemTyp)
-      )
-    }
-    if (!ReshapeData.canReshape(elemTyp2, outElemTyp, constValues)) {
-      throw new TypeError(
-        s"Elements of type $elemTyp2 in second stream cannot be reshaped to $outElemTyp.",
-        TypeChecker.relevantBindings(constValues, elemTyp2, outElemTyp)
-      )
-    }
-    // Note that the output length will be greater than the input length if m == 0.
-    // I don't think that's a big deal though, and it makes the length a bit simpler.
     val outLen =
-      ToUnsigned(SafeSum(n, SafeProd(C(-1)(), m)(), C(1)())())().tchk()
-    this.rebuild(TyStm(outElemTyp, outLen), Seq(s1, s2, delay))
+      ToUnsigned(SafeSum(n, chunkSize, C(-1)())())().tchk()
+    this.rebuild(TyStm(TyVec(elemTyp, m), outLen), Seq(s, chunkSize))
   }
 
   override def lowerSyntaxSugar(implicit c: Canonicalizer): Expr = {
     requireType()
-    val TyStm(TyVec(t1: TyAnyInt, m), _) = this.s1.typ
-    m match {
-      case IntCst(mLong) if mLong > 0 =>
-        val m = mLong.toInt
-        val s1 = this.s1.lower
-        val s2 = this.s2.lower
-        val delay = this.delay.lower
-        val TyStm(int, outLen) = this.typ
-        val TyStm(TyVec(t2, _), _) = this.s2.typ
-        val p1 = Param("p1")(TyStm(TyVec(t1, m), -1))
-        val p2 = Param("p2")(TyStm(TyVec(t2, m), -1))
-        val stageVars = (0 until m).map(i => Param(s"stage$i")(int))
-        val pipe1Vars =
-          (0 until m).map(i => Param(s"stage${i}_x_pipe")(TyVec(t1, delay)))
-        val pipe2Vars =
-          (0 until m).map(i => Param(s"stage${i}_y_pipe")(TyVec(t2, delay)))
-        // IMPORTANT: stages must be an ordered sequence (not a Map!), since I
-        // extract the last element later on
-        val stages: Seq[(Param, (Expr, Expr, Expr))] = stageVars.zipWithIndex
-          .map({ case (x, i) =>
-            val factorX = Mux(
-              delay === 0,
-              VecAccess(StmData(p1)(), i)(),
-              VecAccess(pipe1Vars(i), C(0)())()
-            )().tchk()
-            val factorY = Mux(
-              delay === 0,
-              VecAccess(StmData(p2)(), i)(),
-              VecAccess(pipe2Vars(i), C(0)())()
-            )().tchk()
-            val mul = Prod(
-              ReshapeData(factorX, int)(),
-              ReshapeData(factorY, int)()
-            )().tchk().lower
-            val next = if (i == 0) mul else Sum(stageVars(i - 1), mul)()
-            x -> (Undefined(int), next, Tuple()())
-          })
-        val pipe1 = pipe1Vars.zipWithIndex
-          .map({ case (x, i) =>
-            val next =
-              VecShiftLeft(x, VecAccess(StmData(p1)(), C(i)())())().tchk().lower
-            x -> (Undefined(x.typ), next, Tuple()())
-          })
-          .toMap
-        val pipe2 = pipe2Vars.zipWithIndex
-          .map({ case (x, i) =>
-            val next =
-              VecShiftLeft(x, VecAccess(StmData(p2)(), C(i)())())().tchk().lower
-            x -> (Undefined(x.typ), next, Tuple()())
-          })
-          .toMap
-        val (_, (_, lastStage, _)) = stages.last
-        val totDelay =
-          SafeSum(C(math.max(0, stages.length - 1))(), delay)().tchk().lower
-        // Extend the input streams so I don't get "attempt to read from an
-        // empty stream" errors
-        val s1Extended = Call(
-          Param("StmExtendBy", -1)(Missing),
-          Seq(),
-          Seq(s1, delay)
-        ).tchk()
-        val s2Extended = Call(
-          Param("StmExtendBy", -1)(Missing),
-          Seq(),
-          Seq(s2, delay)
-        ).tchk()
-        // Instruct the optimizer not to delete these shift registers
-        val sink = Tuple(
-          pipe1Vars.map(v => VecAccess(v, SmartDiff(delay, C(1)())())()) ++
-            pipe2Vars.map(v => VecAccess(v, SmartDiff(delay, C(1)())())()): _*
-        )().tchk().lower
-        Call(
-          Param("StmDrop", -1)(Missing),
-          Seq(),
-          Seq(
-            StmBuild(
-              SafeSum(outLen, totDelay)(),
-              C(1)(),
-              Undefined(int),
-              lastStage,
-              True,
-              pipe1 ++ pipe2 ++ stages.init.toMap,
-              Map[Param, (Expr, Expr, Expr)](
-                p1 -> (s1Extended, True, C(0)()),
-                p2 -> (s2Extended, True, C(0)())
-              )
-            )()
-              .annotateWithName("StmMapDotCascaded")
-              .annotate(SinkAnnotation(sink)),
-            totDelay
-          )
-        ).tchk().lower
-      case IntCst(0) =>
-        val TyStm(int, n) = this.typ
-        StmBuild(n, C(1)(), Undefined(int), C(0)(int), True, Map(), Map())()
-          .tchk()
-      case e =>
-        throw new TypeError(
-          s"$className is not applicable when the vectors have length $e."
-            + s" Only non-negative, constant lengths are supported."
-        )
-    }
-  }
-}
-
-case class StmMapDot(s1: Expr, s2: Expr, delay: Expr)(typ: Type = Missing)
-    extends ResolvedSyntaxSugar(s1, s2, delay)(typ) {
-
-  override def rebuild(typ: Type, newChildren: Seq[Expr]): StmMapDot = {
-    newChildren match {
-      case Seq(s1, s2, delay) => StmMapDot(s1, s2, delay)(typ)
-      case _                  => throw new BadRebuildError(this, newChildren)
-    }
-  }
-
-  override def typecheck(
-      context: Map[Param, Type],
-      constValues: Map[Param, Expr]
-  )(implicit c: Canonicalizer): StmMapDot = {
-    val s1 = this.s1.tchk(context, constValues)
-    val (elemTyp1, n, m) = s1.typ match {
-      case TyStm(TyVec(t: TyAnyInt, m), n) =>
-        // TODO: Enforce constraint on bitwidth (18 bits?)
-        (t, n, m)
-      case t =>
-        throw new TypeError(
-          s"First stream in $className has type $t."
-            + s" Expected a stream of vectors."
-        )
-    }
-    val s2 = this.s2.tchk(context, constValues)
-    val elemTyp2 = s2.typ match {
-      case TyStm(TyVec(t: TyAnyInt, m2), n2) =>
-        // TODO: Enforce constraint on bitwidth (18 bits?)
-        if (!c.sameLen(n, n2, constValues)) {
-          throw new TypeError(
-            s"Second stream in $className has length $n2."
-              + s" Expected a stream of length $n.",
-            TypeChecker.relevantBindingsE(constValues, n, n2)
-          )
-        }
-        if (!c.sameLen(m, m2, constValues)) {
-          throw new TypeError(
-            s"Second stream in $className contains vectors of length $m2."
-              + s" Expected vectors of length $m.",
-            TypeChecker.relevantBindingsE(constValues, m, m2)
-          )
-        }
-        t
-      case t =>
-        throw new TypeError(
-          s"Second stream in $className has type $t." +
-            s" Expected a stream of vectors."
-        )
-    }
-    val delay = this.delay.tchk(context, constValues).expectUInt()
-    val outElemTyp = (elemTyp1, elemTyp2) match {
-      case (_: TyUInt, _: TyUInt) => U44
-      case _                      => I44
-      // TODO: What if the operands don't fit in u44/i44?
-      //       Or what if we're not targeting an Agilex 7 device and therefore 44 bits is not applicable?
-    }
-    if (!ReshapeData.canReshape(elemTyp1, outElemTyp, constValues)) {
-      throw new TypeError(
-        s"Elements of type $elemTyp1 in first stream cannot be reshaped to $outElemTyp.",
-        TypeChecker.relevantBindings(constValues, elemTyp1, outElemTyp)
+    val s = this.s.lower
+    val TyStm(TyVec(TyData(elemTyp), mExpr), _) = s.typ
+    val mLong = if (mExpr.freeVars.isEmpty) {
+      val IntCst(mLong) = mhir.eval.eval(mExpr)
+      mLong
+    } else {
+      throw SemanticError(
+        s"$className is not applicable when the vectors have length $mExpr."
+          + s" Only non-negative, constant lengths are supported."
       )
     }
-    if (!ReshapeData.canReshape(elemTyp2, outElemTyp, constValues)) {
+    // TODO: Test when m == 0?
+    val chunkSizeExpr = this.chunkSize.lower
+    val chunkSizeLong = if (chunkSizeExpr.freeVars.isEmpty) {
+      val IntCst(cs) = mhir.eval.eval(chunkSizeExpr)
+      cs
+    } else {
       throw new TypeError(
-        s"Elements of type $elemTyp2 in second stream cannot be reshaped to $outElemTyp.",
-        TypeChecker.relevantBindings(constValues, elemTyp2, outElemTyp)
+        s"Chunk size in $className is $chunkSizeExpr." +
+          " Expected a compile-time constant."
       )
     }
-    this.rebuild(TyStm(outElemTyp, n), Seq(s1, s2, delay))
-  }
-
-  override def lowerSyntaxSugar(implicit c: Canonicalizer): Expr = {
-    StmMapDotCascaded(
-      StmCascade(this.s1)(),
-      StmCascade(this.s2)(),
-      this.delay
-    )()
-      .tchk()
-      .lower
+    val TyStm(_, outLen) = this.typ
+    val m = mLong.toInt
+    val sExtended = Call(
+      Param("StmExtendBy", -1)(Missing),
+      Seq(),
+      Seq(s, C(chunkSizeLong - 1)())
+    ).tchk().lower
+    val p = Param("p")(TyStm(TyVec(elemTyp, m), -1))
+    val pipeVars = (0 until m).map({ i =>
+      val delay = (i % (2 * chunkSizeLong)) / 2
+      if (delay == 0) {
+        None
+      } else {
+        Some(Param(s"pipe$i")(TyVec(elemTyp, C(delay)())))
+      }
+    })
+    StmBuild(
+      outLen,
+      C(1)(),
+      Undefined(TyVec(elemTyp, m)),
+      VecLiteral(pipeVars.zipWithIndex.map({
+        case (None, i)       => VecAccess(StmData(p)(), i)()
+        case (Some(pipe), _) => VecAccess(pipe, 0)()
+      }): _*)(),
+      True,
+      pipeVars.zipWithIndex
+        .collect({ case (Some(x), i) =>
+          x -> (
+            Undefined(x.typ),
+            VecShiftLeft(x, VecAccess(StmData(p)(), i)())()
+              .tchk()
+              .lower,
+            Tuple()()
+          )
+        })
+        .toMap,
+      Map[Param, (Expr, Expr, Expr)](
+        p -> (sExtended, True, C(0)())
+      )
+    )().tchk()
   }
 }
 
@@ -1390,13 +1231,16 @@ case class StmAppend(stm: Expr /* Stm<A; n> */, e: Expr /* A */ )(
   */
 case class StmTake(
     stm: Expr /* Stm<A; n> */,
-    k: Expr /* Int */
+    k: Expr, /* Int */
+    head: Expr = Undefined(Missing),
+    sourceName: String = "StmTake"
 )(typ: Type = Missing) /* Stm<A; k> */
-    extends ResolvedSyntaxSugar(stm, k)(typ) {
+    extends ResolvedSyntaxSugar(stm, k, head)(typ) {
   override def rebuild(typ: Type, newChildren: Seq[Expr]): StmTake = {
     newChildren match {
-      case Seq(stm, k) => StmTake(stm, k)(typ)
-      case _           => throw new BadRebuildError(this, newChildren)
+      case Seq(stm, k, head) =>
+        StmTake(stm, k, head, sourceName = this.sourceName)(typ)
+      case _ => throw new BadRebuildError(this, newChildren)
     }
   }
 
@@ -1406,16 +1250,24 @@ case class StmTake(
   )(implicit c: Canonicalizer): StmTake = {
     val k = this.k.tchk(context, constValues).expectUInt()
     val s = this.stm.tchk(context, constValues)
-    s.typ match {
-      case TyStm(t, _) => this.rebuild(TyStm(t, k), Seq(s, k))
-      case t           => throw new TypeError(s"Stream in StmTake has type $t.")
+    val innerTyp = s.typ match {
+      case TyStm(t, _) => t
+      case t => throw new TypeError(s"Stream in $className has type $t.")
     }
+    val TyStm(elemTyp, _) = s.typ.lower
+    val head = this.head match {
+      case Undefined(Missing) => Undefined(elemTyp)
+      case head =>
+        head.tchk(context, constValues).expectType(elemTyp, constValues)
+    }
+    this.rebuild(TyStm(innerTyp, k), Seq(s, k, head))
   }
 
   override def lowerSyntaxSugar(implicit c: Canonicalizer): Expr = {
     requireType()
     val stm = this.stm.lower
     val k = this.k.lower
+    val head = this.head.lower
     val perRow = this.stm.typ.asInstanceOf[TyStm].t.lower match {
       case TyStm(_, n) => n
       case _           => C(1)().tchk()
@@ -1425,14 +1277,14 @@ case class StmTake(
     StmBuild(
       SafeProd(k, perRow)().tchk().lower,
       C(1)(),
-      Undefined(elemTyp),
+      head,
       StmData(s)(),
       True,
       Map(),
       Map[Param, (Expr, Expr, Expr)](
         s -> (stm, True, C(0)())
       )
-    )().annotateWithName(this.className).tchk()
+    )().annotateWithName(this.sourceName).tchk()
   }
 }
 
@@ -1632,13 +1484,14 @@ case class StmVecShiftRightGarbage(stm: Expr, shiftAmount: IntCst)(
 case class StmDelay(
     stm: Expr,
     delay: Expr,
-    head: Expr = Undefined(Missing)
+    head: Expr = Undefined(Missing),
+    shiftRegName: String = "delay_buf"
 )(typ: Type = Missing)
     extends ResolvedSyntaxSugar(stm, delay, head)(typ) {
 
   override def rebuild(typ: Type, newChildren: Seq[Expr]): StmDelay = {
     newChildren match {
-      case Seq(s, d, h) => StmDelay(s, d, h)(typ)
+      case Seq(s, d, h) => StmDelay(s, d, h, this.shiftRegName)(typ)
       case _            => throw new BadRebuildError(this, newChildren)
     }
   }
@@ -1672,7 +1525,7 @@ case class StmDelay(
     val head = this.head.lower
     val TyStm(elemTyp, n) = stm.typ
     val p = Param("p")(TyStm(elemTyp, -1))
-    val buf = Param("delay_buf")(TyVec(elemTyp, delay))
+    val buf = Param(this.shiftRegName)(TyVec(elemTyp, delay))
     StmBuild(
       n,
       SafeSum(delay, 1)().tchk().lower,
@@ -1693,7 +1546,7 @@ case class StmDelay(
       Map[Param, (Expr, Expr, Expr)](
         p -> (stm, True, 0)
       )
-    )().tchk()
+    )().annotateWithName("StmDelay").annotate(SinkAnnotation(buf)).tchk()
   }
 }
 

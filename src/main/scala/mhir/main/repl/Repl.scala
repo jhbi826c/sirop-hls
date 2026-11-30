@@ -1,6 +1,7 @@
 package mhir.main.repl
 
 import mhir.canonicalize._
+import mhir.delay.{EnabledLatencyMatcher, LatencyAnalysis, LatencyConcrete}
 import mhir.eval.EvalException
 import mhir.ir._
 import mhir.main.shared.Version
@@ -42,6 +43,7 @@ object Repl {
       handshake = true,
       showPrefix = false,
       ctrlCCount = 0,
+      printWidth = 80,
       variables = Map()
     )
     writer.println(s"Welcome to the Sirop REPL (v${Version()})!")
@@ -108,7 +110,7 @@ object Repl {
         (state, false)
       case ExprStmt(e) =>
         val result = eval(e, state)
-        writer.println(ExprPrinter.display(result))
+        writer.println(ExprPrinter.display(result, maxWidth = state.printWidth))
         (state, false)
       case TypeOfStmt(e) =>
         val checked = e.tchk(state.typingContext, state.env)
@@ -164,20 +166,24 @@ object Repl {
           case (x, StmLiteral(Seq(head, _*), _)) => x -> head
           case (x, _)                            => x -> Undefined(Missing)
         })
-      val inputDelays = state.env
+      val latencyByParam = state.env
         .filter({ case (x, _) => x.typ.isInstanceOf[TyStm] })
         .flatMap({
           case (x, StmLiteral(physical, _)) =>
-            Some(x -> C(physical.length)().tchk().asInstanceOf[IntCst])
+            Some(x -> LatencyConcrete(physical.length))
           case _ => None
         })
-      val afterLatencyMatching =
-        latencyMatcher.matchLatencies(simplified, headByParam, inputDelays)
+      val (afterLatencyMatching, delayUpdates) =
+        latencyMatcher.matchLatencies(simplified, headByParam, latencyByParam)
+      assert(
+        delayUpdates.isEmpty,
+        "there should be no delay updates, since every param was already assigned a concrete delay"
+      )
       val letBufShrinker = new StaticLetStmBufferShrinker(
         latencyAnalysis,
         handshake = state.handshake,
         assumeThroughputsMatch = false,
-        inputDelays = inputDelays
+        latencyByParam = latencyByParam
       )
       letBufShrinker.shrinkBuffers(afterLatencyMatching)
     } else {
@@ -220,6 +226,16 @@ object Repl {
             throw new TypeError(
               s"value of $setting evaluated to $v." +
                 s" Expected true or false."
+            )
+        }
+      case "__print_width" =>
+        eval(newValue, state) match {
+          case IntCst(w) if w >= 0 && w < (1L << 31) =>
+            state.copy(printWidth = w.toInt)
+          case v =>
+            throw new TypeError(
+              s"value of $setting evaluated to $v." +
+                s" Expected an unsigned integer."
             )
         }
       case setting =>
