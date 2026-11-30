@@ -31,7 +31,11 @@ object IpStats {
       case madd: AgilexMadd =>
         val signed = madd.ax.typ.isInstanceOf[TySInt]
         val pipeline = madd.pipeline
-        Some(s"agilex7_madd(signed=$signed, pipeline=$pipeline)")
+        val chainInEnabled = madd.chainin != C(0)()
+        val chainOutEnabled = targetTyp.isInstanceOf[TyTuple]
+        Some(
+          s"agilex7_madd(signed=$signed, pipeline=$pipeline, chainin=$chainInEnabled, chainout=$chainOutEnabled)"
+        )
       case ForGenerateIntermediate(_, bounds, body) =>
         val elemTyp = bounds.foldLeft(targetTyp)({ case (t, _) =>
           val TyVec(elemTyp, _) = t

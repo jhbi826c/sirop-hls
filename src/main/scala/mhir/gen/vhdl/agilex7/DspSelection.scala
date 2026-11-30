@@ -146,19 +146,18 @@ case class DspSelection(scheduler: StmOutputScheduler) {
     //    (C1) The chainin port of an agilex_mac2 must be either
     //          (a) open (i.e., 0), or
     //          (b) connected to the chainout port of another DSP.
-    //    (C2) The width of the result cannot exceed 44 bits.
+    //    (C2) The width of the chainin/chainout ports cannot exceed 44 bits.
     // ---------------------------------------------------------------------
     // (C2) Check bitwidths
     // TODO! I need to check the output type too.
     //       If the output is small enough (<= 64 bits), I can emit a DSP with both result and chainout.
     //       If the output is too big, I guess I can just skip the chainout port.
-    val typesOk = (ax.typ, ay.typ, bx.typ, by.typ, cin.typ) match {
-      case (TySInt(ax), TySInt(ay), TySInt(bx), TySInt(by), TySInt(c)) =>
-        ax <= 18 && ay <= 19 && bx <= 18 && by <= 19 && c <= 64
-      case (TyUInt(ax), TyUInt(ay), TyUInt(bx), TyUInt(by), TyUInt(c)) =>
-        ax <= 18 && ay <= 18 && bx <= 18 && by <= 18 && c <= 64
-      case _ => false
-    }
+    val resultTyp = loopVars.foldLeft(outVar.typ)({ case (typ, _) =>
+      val TyVec(elemTyp, _) = typ
+      elemTyp
+    })
+    val (typesOk, enableChainOut) =
+      typesOkForSumof2Dsp(cin.typ, ax.typ, ay.typ, bx.typ, by.typ, resultTyp)
     if (!typesOk) {
       return None
     }
@@ -172,37 +171,16 @@ case class DspSelection(scheduler: StmOutputScheduler) {
         }
         val newForGen =
           ForGenerateIntermediate(loopVars, loopBounds, madd)
-        // TODO: Deduplicate this code?
-        val TyVecs(bElemTyp: TyAnyInt, bLengths) = outVar.typ
-        val newTyp = TyVecs(
-          // (result, chainout)
-          TyTuple(bElemTyp, bElemTyp.withWidth(64)),
-          bLengths
-        )
-        val newOutVar = Param(outVar.prefix)(newTyp)
-        val outVarReplacement = VecBuilds(
-          bLengths.reverse,
-          loopVars,
-          VecAccesses(newOutVar, loopVars).__0
-        ).tchk()
-        val subs = Map[Expr, Expr](outVar -> outVarReplacement)
-        val result = GenStmBuild(
-          // TODO: Won't partial evaluation slow things down too much?
-          data = PE.partialEval(s.data.subPreserveType(subs)),
-          valid = PE.partialEval(
-            s.valid.subPreserveType(subs)
-          ),
-          producers = s.producers.map({ case (x, (p, ready)) =>
-            val newReady = PE.partialEval(ready.subPreserveType(subs))
-            x -> (p, newReady)
-          }),
-          intermediates = s.intermediates
-            .-(outVar)
-            .map({ case (x, i) =>
-              x -> i.substitute(subs).map(PE.partialEval(_))
-            })
-            .+(newOutVar -> newForGen)
-        )
+        val result = if (enableChainOut) {
+          addDspWithChainout(s, None, outVar, newForGen, 64)
+        } else {
+          GenStmBuild(
+            data = s.data,
+            valid = s.valid,
+            producers = s.producers,
+            intermediates = s.intermediates.-(outVar).+(outVar -> newForGen)
+          )
+        }
         assert(
           result.freeVars == s.freeVars,
           s"free variables changed: ${s.freeVars} to ${result.freeVars}"
@@ -283,8 +261,19 @@ case class DspSelection(scheduler: StmOutputScheduler) {
               return None
             }
             // (C3) Check bitwidths
-            val typesOk =
-              areTypesOkForSystolicDsp(chaininA, ax, ay, chaininB, bx, by, x)
+            val resultTyp = loopVarsA.foldLeft(x.typ)({ case (typ, _) =>
+              val TyVec(elemTyp, _) = typ
+              elemTyp
+            })
+            val typesOk = areTypesOkForSystolicDsp(
+              chaininA.typ,
+              ax.typ,
+              ay.typ,
+              chaininB.typ,
+              bx.typ,
+              by.typ,
+              resultTyp
+            )
             if (!typesOk) {
               return None
             }
@@ -312,37 +301,7 @@ case class DspSelection(scheduler: StmOutputScheduler) {
               }
               ForGenerateIntermediate(varsAB, loopBounds, newDsp)
             }
-            val TyVecs(bElemTyp: TyAnyInt, bLengths) = macB.typ
-            val newTyp = TyVecs(
-              // (result, chainout)
-              TyTuple(bElemTyp, bElemTyp.withWidth(44)),
-              bLengths
-            )
-            val newParam = Param(macB.prefix)(newTyp)
-            val macBReplacement = VecBuilds(
-              bLengths.reverse,
-              varsAB,
-              VecAccesses(newParam, varsAB).__0
-            ).tchk()
-            val subs = Map[Expr, Expr](macB -> macBReplacement)
-            val result = GenStmBuild(
-              // TODO: Won't partial evaluation slow things down too much?
-              data = PE.partialEval(s.data.subPreserveType(subs)),
-              valid = PE.partialEval(
-                s.valid.subPreserveType(subs)
-              ),
-              producers = s.producers.map({ case (x, (p, ready)) =>
-                val newReady = PE.partialEval(ready.subPreserveType(subs))
-                x -> (p, newReady)
-              }),
-              intermediates = s.intermediates
-                .-(macA)
-                .-(macB)
-                .map({ case (x, i) =>
-                  x -> i.substitute(subs).map(PE.partialEval(_))
-                })
-                .+(newParam -> newForGen)
-            )
+            val result = addDspWithChainout(s, Some(macA), macB, newForGen, 44)
             assert(
               result.freeVars == s.freeVars,
               s"free variables changed: ${s.freeVars} to ${result.freeVars}"
@@ -354,48 +313,60 @@ case class DspSelection(scheduler: StmOutputScheduler) {
     }
   }
 
+  private def typesOkForSumof2Dsp(
+      chainin: Type,
+      ax: Type,
+      ay: Type,
+      bx: Type,
+      by: Type,
+      result: Type
+  ): (Boolean, Boolean) = {
+    val signed = chainin match {
+      case t: TyAnyInt => t.signed
+      case _           => return (false, false)
+    }
+    val ok = bitwidthOk(chainin, 64, 64, signed) &&
+      bitwidthOk(ax, 18, 18, signed) &&
+      bitwidthOk(ay, 19, 18, signed) &&
+      bitwidthOk(bx, 18, 18, signed) &&
+      bitwidthOk(by, 19, 18, signed) &&
+      bitwidthOk(result, Int.MaxValue, Int.MaxValue, signed)
+    val chainout = ok && bitwidthOk(result, 64, 64, signed)
+    (ok, chainout)
+  }
+
   private def areTypesOkForSystolicDsp(
-      chaininA: Expr,
-      ax: Expr,
-      ay: Expr,
-      chaininB: Expr,
-      bx: Expr,
-      by: Expr,
-      output: Expr
+      chaininA: Type,
+      ax: Type,
+      ay: Type,
+      chaininB: Type,
+      bx: Type,
+      by: Type,
+      result: Type
   ): Boolean = {
-    // TODO: Also check output?
-    (
-      ax.typ,
-      ay.typ,
-      chaininA.typ,
-      bx.typ,
-      by.typ,
-      chaininB.typ,
-      output.typ
-    ) match {
-      // TODO: Make this less ugly by checking one type at a time, instead of
-      //       putting them into one big tuple?
-      case (
-            TySInt(wax),
-            TySInt(way),
-            TySInt(wac),
-            TySInt(wbx),
-            TySInt(wby),
-            TySInt(wbc),
-            TyVecs(TySInt(wout), _)
-          ) =>
-        wax <= 18 && way <= 19 && wbx <= 18 && wby <= 19 && wac <= 44 && wbc <= 44 && wout <= 44
-      case (
-            TyUInt(wax),
-            TyUInt(way),
-            TyUInt(wac),
-            TyUInt(wbx),
-            TyUInt(wby),
-            TyUInt(wbc),
-            TyVecs(TyUInt(wout), _)
-          ) =>
-        wax <= 18 && way <= 18 && wbx <= 18 && wby <= 19 && wac <= 44 && wbc <= 44 && wout <= 44
-      case _ => false
+    val signed = chaininA match {
+      case t: TyAnyInt => t.signed
+      case _           => return false
+    }
+    bitwidthOk(chaininA, 44, 44, signed) &&
+    bitwidthOk(ax, 18, 18, signed) &&
+    bitwidthOk(ay, 19, 18, signed) &&
+    bitwidthOk(chaininB, 44, 44, signed) &&
+    bitwidthOk(bx, 18, 18, signed) &&
+    bitwidthOk(by, 19, 18, signed) &&
+    bitwidthOk(result, 44, 44, signed)
+  }
+
+  private def bitwidthOk(
+      typ: Type,
+      maxIfSigned: Int,
+      maxIfUnsigned: Int,
+      expectSigned: Boolean
+  ): Boolean = {
+    typ match {
+      case TySInt(w) if expectSigned  => w <= maxIfSigned
+      case TyUInt(w) if !expectSigned => w <= maxIfUnsigned
+      case _                          => false
     }
   }
 
@@ -440,6 +411,46 @@ case class DspSelection(scheduler: StmOutputScheduler) {
         }
       case _ => None
     }
+  }
+
+  private def addDspWithChainout(
+      s: GenStmBuild,
+      macA: Option[Param],
+      macB: Param,
+      newForGen: ForGenerateIntermediate,
+      chainoutWidth: Int
+  ): GenStmBuild = {
+    val TyVecs(bElemTyp: TyAnyInt, bLengths) = macB.typ
+    val newTyp = TyVecs(
+      // (result, chainout)
+      TyTuple(bElemTyp, bElemTyp.withWidth(chainoutWidth)),
+      bLengths
+    )
+    val newParam = Param(macB.prefix)(newTyp)
+    val macBReplacement = VecBuilds(
+      bLengths.reverse,
+      newForGen.loopVars,
+      VecAccesses(newParam, newForGen.loopVars).__0
+    ).tchk()
+    val subs = Map[Expr, Expr](macB -> macBReplacement)
+    GenStmBuild(
+      // TODO: Won't partial evaluation slow things down too much?
+      data = PE.partialEval(s.data.subPreserveType(subs)),
+      valid = PE.partialEval(
+        s.valid.subPreserveType(subs)
+      ),
+      producers = s.producers.map({ case (x, (p, ready)) =>
+        val newReady = PE.partialEval(ready.subPreserveType(subs))
+        x -> (p, newReady)
+      }),
+      intermediates = s.intermediates
+        .--(macA.toSeq)
+        .-(macB)
+        .map({ case (x, i) =>
+          x -> i.substitute(subs).map(PE.partialEval(_))
+        })
+        .+(newParam -> newForGen)
+    )
   }
 }
 
