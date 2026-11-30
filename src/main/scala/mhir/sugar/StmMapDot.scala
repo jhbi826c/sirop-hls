@@ -423,7 +423,6 @@ case class StmMapDotCascaded2(
 
   override def lowerSyntaxSugar(implicit c: Canonicalizer): Expr = {
     requireType()
-    // TODO! Insist that this.chunkSize be small enough
     val TyStm(TyVec(in1Int: TyAnyInt, mExpr), _) = this.s1.typ
     val TyStm(TyVec(in2Int: TyAnyInt, _), _) = this.s2.typ
     val TyStm(outInt, outLen) = this.typ
@@ -447,10 +446,14 @@ case class StmMapDotCascaded2(
     }
     assert(mLong >= 0)
     assert(chunkSizeLong >= 0)
-    // TODO: What if chunk size is 0?
+    if (chunkSizeLong == 0) {
+      throw SemanticError(
+        s"invalid value for parameter chunk_size in $className: 0"
+      )
+    }
     mLong match {
       case 0 =>
-        // TODO! Test this case
+        // TODO: Test this case
         val TyStm(int, n) = this.typ
         StmBuild(n, C(1)(), Undefined(int), C(0)(int), True, Map(), Map())()
           .tchk()

@@ -3,6 +3,7 @@ package mhir.sugar
 import com.typesafe.scalalogging.Logger
 import mhir.ir.{ExprPrinter => EP, _}
 import mhir.optimize.StmAccRemovalPass
+import mhir.sem.SemanticError
 import mhir.typecheck._
 
 import scala.annotation.elidable
@@ -937,21 +938,21 @@ case class StmCascade2(s: Expr, chunkSize: Expr)(typ: Type = Missing)
       val IntCst(mLong) = mhir.eval.eval(mExpr)
       mLong
     } else {
-      // TODO: Write error message
-      ???
+      throw SemanticError(
+        s"$className is not applicable when the vectors have length $mExpr."
+          + s" Only non-negative, constant lengths are supported."
+      )
     }
-    if (mLong <= 0) {
-      // TODO: Write error message
-      ???
-    }
-    // TODO: Assert that this.chunkSize is small enough?
+    // TODO: Test when m == 0?
     val chunkSizeExpr = this.chunkSize.lower
     val chunkSizeLong = if (chunkSizeExpr.freeVars.isEmpty) {
       val IntCst(cs) = mhir.eval.eval(chunkSizeExpr)
       cs
     } else {
-      // TODO: Write error message
-      ???
+      throw new TypeError(
+        s"Chunk size in $className is $chunkSizeExpr." +
+          " Expected a compile-time constant."
+      )
     }
     val TyStm(_, outLen) = this.typ
     val m = mLong.toInt

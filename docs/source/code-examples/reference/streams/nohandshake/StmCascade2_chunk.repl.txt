@@ -34,3 +34,19 @@
   [undefined:u8, undefined:u8,        33:u8,        34:u8,        28:u8,        29:u8, undefined:u8]v,
   [undefined:u8, undefined:u8, undefined:u8, undefined:u8,        35:u8,        36:u8, undefined:u8]v
 ]s
+> // It will also work if the chunk size is too big for the inner vectors
+> // (but why would you do this?)
+> input.StmCascade2(/*chunk_size*/ 5)
+/// Extra whitespace has been manually added for legibility.
+/// The actual REPL output will not be aligned so nicely.
+/// test_repl: remove_whitespace
+[
+  [       10:u8,        11:u8, undefined:u8, undefined:u8, undefined:u8, undefined:u8, undefined:u8]v,
+  [       17:u8,        18:u8,        12:u8,        13:u8, undefined:u8, undefined:u8, undefined:u8]v,
+  [       24:u8,        25:u8,        19:u8,        20:u8,        14:u8,        15:u8, undefined:u8]v,
+  [       31:u8,        32:u8,        26:u8,        27:u8,        21:u8,        22:u8,        16:u8]v,
+  [undefined:u8, undefined:u8,        33:u8,        34:u8,        28:u8,        29:u8,        23:u8]v,
+  [undefined:u8, undefined:u8, undefined:u8, undefined:u8,        35:u8,        36:u8,        30:u8]v,
+  [undefined:u8, undefined:u8, undefined:u8, undefined:u8, undefined:u8, undefined:u8,        37:u8]v,
+  undefined:Vec[u8, 7]
+]s
