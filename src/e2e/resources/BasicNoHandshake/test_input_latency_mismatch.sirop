@@ -16,8 +16,10 @@ assert {
 }
 yields [(1:u8, true), (2:u8, false), (3:u8, true)]s
 
+const FOO: u32 = 3
+
 assert {
     a = [42:u8, 43:u8, 44:u8]s,
-    b = StmCount(3).StmMap(x => x < 2)
+    b = StmCount(3).StmMap(x => x < 2).StmDelay(FOO - 1)
 }
 yields [(42:u8, true), (43:u8, true), (44:u8, false)]s
