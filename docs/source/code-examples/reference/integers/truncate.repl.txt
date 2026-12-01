@@ -5,7 +5,8 @@
 >
 > // The target bitwidth can be equal to the original bitwidth
 > // (although it's pointless to do this)
-> truncate8(-5:i8)
+> x = -5:i8
+> truncate8(x)
 -5:i8
 > truncate0(0:u0)
 0:u0

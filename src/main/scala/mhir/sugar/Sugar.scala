@@ -896,7 +896,7 @@ case class SafeDiff(e1: Expr, e2: Expr)(typ: Type = Missing)
   )(implicit c: Canonicalizer): BinOpSyntaxSugar = {
     val e1 = this.e1.tchk(context, constValues).expectAnyInt()
     val e2 = this.e2.tchk(context, constValues).expectAnyInt()
-    val typ = SafeSum(this.e1, SafeProd(C(-1)(), this.e2)())().tchk().typ
+    val typ = SafeSum(e1, SafeProd(C(-1)(), e2)())().tchk().typ
     this.rebuild(typ, Seq(e1, e2))
   }
 

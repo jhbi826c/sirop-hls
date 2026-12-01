@@ -5,7 +5,8 @@
 >
 > // The target bitwidth can be equal to the original bitwidth
 > // (although it's pointless to do this)
-> pad8(-5:i8)
+> x = -5:i8
+> pad8(x)
 -5:i8
 > pad0(0:u0)
 0:u0
