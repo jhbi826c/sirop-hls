@@ -1,4 +1,4 @@
-Welcome to the Sirop REPL (v2.3.0)!
+Welcome to the Sirop REPL (v2.4.1)!
 Type 'exit' or press Ctrl+D to exit.
 > v1 = [1:u16, 2:u16, 3:u16, 4:u16]v
 > v1
