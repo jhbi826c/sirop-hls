@@ -286,9 +286,19 @@ object PartialEvalPass {
                 doPartialEval(
                   Mux(c, VecAccess(t, i)(), VecAccess(f, i)())()
                 )
-              case (VecLiteral(elems @ _*), IntCst(i)) =>
+              case (vec @ VecLiteral(elems @ _*), idx @ IntCst(i)) =>
                 // TODO: Avoid out-of-bounds exception here
-                elems(i.toInt)
+                if (i < 0 || i >= elems.length) {
+                  logger.warn(
+                    s"index $i is always out of bounds for vector of length ${elems.length}: $vec"
+                  )
+                  vec.typ match {
+                    case TyVec(elemTyp, _) => Undefined(elemTyp)
+                    case _                 => VecAccess(vec, idx)()
+                  }
+                } else {
+                  elems(i.toInt)
+                }
               case (VecAccess(VecLiteral(elems @ _*), i), j: IntCst) =>
                 val newElems = elems.map(e => doPartialEval(VecAccess(e, j)()))
                 VecAccess(VecLiteral(newElems: _*)(), i)()

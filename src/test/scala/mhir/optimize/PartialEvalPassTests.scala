@@ -746,6 +746,12 @@ class PartialEvalPassTests extends AnyFunSuite {
     assert(PE.partialEval(VecAccess(v, 2)()) == C(43)(U8))
   }
 
+  test("VecAccess(VecLiteral, IntCst)") {
+    val v = VecLiteral(C(0)(U8), C(1)(U8), C(2)(U8), C(3)(U8))()
+    val e = VecAccess(v, C(4)(U8))()
+    assert(PE.partialEval(e) == Undefined(U8))
+  }
+
   test("VecLiteral(...)[i][IntCst]") {
     val v = VecLiteral(
       VecLiteral(C(0)(U8), C(2)(U8), C(4)(U8))(),
