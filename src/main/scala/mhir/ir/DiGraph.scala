@@ -144,7 +144,8 @@ case class DiGraph[T](nodes: Set[T], edges: Set[(T, T)]) {
     } else {
       outNeighbours.toSeq.find({ case (_, deps) => deps.isEmpty }) match {
         case Some((v, _)) => v +: this.remove(v).topologicalOrder()
-        case None => throw new IllegalArgumentException(s"graph has a cycle")
+        case None =>
+          throw new IllegalArgumentException(s"graph has a cycle")
       }
     }
   }

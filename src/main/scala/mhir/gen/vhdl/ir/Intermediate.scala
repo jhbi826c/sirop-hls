@@ -177,11 +177,8 @@ case class FunctionIntermediate(
     }
     val subprogramDeclarativePart = this.locals
       .map({
-        case (x, _: FunctionIntermediate) =>
-          throw new AssertionError(
-            "nested functions should have been removed in an earlier compilation stage"
-              + s" (found function ${x.name} inside $designator)"
-          )
+        case (x, i: FunctionIntermediate) =>
+          i.toDeclarativeItem(x.name, options)
         case (x, _) => VariableTarget(x).toDecl
       })
       .mkString("\n")

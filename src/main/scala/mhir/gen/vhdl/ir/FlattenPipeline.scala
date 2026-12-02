@@ -117,7 +117,7 @@ object FlattenPipeline {
         (x, Seq())
       case s: StmBuild =>
         var newIntermediates = ListMap[Param, Accumulator]()
-        var newProducers = Map[Param, (Param, Expr)]()
+        var newProducers = ListMap[Param, (Param, Expr)]()
         var newNodes = Seq[PipelineNode]()
         for ((x, (stm, ready, _)) <- s.producers) {
           val (sink, nodes) = makePipeline(stm)
@@ -198,7 +198,7 @@ object FlattenPipeline {
         case Seq(StmBuildNode(name, x, s), rest @ _*) =>
           var (renamings, newSink, newRest) =
             deduplicateVars(rest, varsToRename)
-          var newProducers = Map[Param, (Param, Expr)]()
+          var newProducers = ListMap[Param, (Param, Expr)]()
           for (eqn <- s.producers) {
             eqn match {
               case (x, (p: Param, ready))
@@ -374,7 +374,7 @@ object FlattenPipeline {
       val nop = GenStmBuild(
         data = data,
         valid = True,
-        producers = Map(pipe.sink -> (pipe.sink, True)),
+        producers = ListMap(pipe.sink -> (pipe.sink, True)),
         intermediates = ListMap(
           data -> ExprAccumulator(None, StmDataIntermediate(pipe.sink))
         )
