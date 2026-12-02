@@ -16,10 +16,10 @@ object DiscardAccumulatorDelays {
   def apply(e: Expr): Expr = {
     e match {
       case s: StmBuild =>
-        s.mapProducers({ case (x, (stm, ready, delay)) =>
-          x -> (this.apply(stm), ready, delay)
-        }).mapAccumulators({ case (x, (init, next, _)) =>
-          x -> (init, next, Tuple()())
+        s.mapProducers({ case (_, (stm, ready, delay)) =>
+          (this.apply(stm), ready, delay)
+        }).mapAccumulators({ case (_, (init, next, _)) =>
+          (init, next, Tuple()())
         }).tchk()
       case e => e.map(this.apply).tchk()
     }

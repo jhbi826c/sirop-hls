@@ -126,6 +126,8 @@ private[ir] trait Substitution {
                       val newDelay = delay.subPreserveType(subs)
                       newX -> (newStm, newReady, newDelay)
                     })
+                    // Nothing to do in the sink annotation, for instance, since the sink
+                    // annotation should have no free variables.
                   )(s.typ.substitute(subs), annotations = s.annotations)
                 }
               case ia @ InterpretAs(e, targetTyp) =>
@@ -256,6 +258,8 @@ private[ir] trait Substitution {
                     val newDelay = delay.subAndEraseType(subs)
                     newX -> (newStm, newReady, newDelay)
                   })
+                  // Nothing to do in the sink annotation, for instance, since the sink
+                  // annotation should have no free variables.
                 )(annotations = s.annotations)
               case InterpretAs(e, targetTyp) =>
                 InterpretAs(

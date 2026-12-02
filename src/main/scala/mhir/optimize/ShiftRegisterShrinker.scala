@@ -284,12 +284,14 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
           )
           oldDelay
         }
+        val newAnnotations =
+          stm.annotations.map(_.map(_.subAndEraseType(subs).tchk()))
         StmBuild(
           n = stm.n,
           delay = stm.delay,
           initData = stm.initData,
           nextData = stm.nextData.subAndEraseType(subs),
-          valid = stm.valid.subPreserveType(subs),
+          valid = stm.valid.subAndEraseType(subs),
           accumulators = stm.accumulators
             .-(v)
             .map({ case (x, (init, next, delay)) =>
@@ -314,10 +316,11 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
               val newReady = ready.subAndEraseType(subs)
               x -> (stm1, newReady, newDelay)
             })
-        )(annotations = stm.annotations).tchk().asInstanceOf[StmBuild]
+        )(annotations = newAnnotations).tchk().asInstanceOf[StmBuild]
       }
     }
 
+    // TODO! Is this no longer used?
     private def copyProducers(
         stm: StmBuild,
         shift: Param,

@@ -153,8 +153,7 @@ object EnabledStmBuildSimplifier extends StmBuildSimplifier {
             acc
           } else {
             val newX = Param(x.prefix)(newTyp)
-            val s1 = acc.addAccumulator(
-              newX,
+            val newAccumulator = (
               C(0)(newTyp),
               Mux(
                 newX equ C(lim)(newTyp),
@@ -166,20 +165,24 @@ object EnabledStmBuildSimplifier extends StmBuildSimplifier {
             val subs =
               Map[Expr, Expr](x -> ReshapeData(newX, oldTyp)().tchk().lower)
             StmBuild(
-              s1.n,
-              s1.delay,
-              s1.initData,
-              s1.nextData.subPreserveType(subs),
-              s1.valid.subPreserveType(subs),
-              s1.accumulators
+              s.n,
+              s.delay,
+              s.initData,
+              s.nextData.subPreserveType(subs),
+              s.valid.subPreserveType(subs),
+              s.accumulators
                 .filter({ case (y, _) => y != x })
                 .map({ case (y, (z, next, delay)) =>
                   y -> (z, next.subPreserveType(subs), delay)
-                }),
-              s1.producers.map({ case (y, (stm, ready, delay)) =>
+                })
+                .+(newX -> newAccumulator),
+              s.producers.map({ case (y, (stm, ready, delay)) =>
                 y -> (stm, ready.subPreserveType(subs), delay)
               })
-            )(annotations = s1.annotations).tchk().asInstanceOf[StmBuild]
+              // Watch out: the sink annotation might contain y.
+            )(annotations = s.annotations.map(_.map(_.subPreserveType(subs))))
+              .tchk()
+              .asInstanceOf[StmBuild]
           }
         case (acc, _) => acc
       })

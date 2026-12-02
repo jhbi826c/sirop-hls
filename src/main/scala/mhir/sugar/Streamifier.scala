@@ -164,8 +164,8 @@ object Streamifier {
       oldToNewInputs: ListMap[Param, Param]
   )(implicit c: Canonicalizer): Expr = {
     val withStreamifiedProducers = originalStm
-      .mapProducers({ case (x, (init, ready, delay)) =>
-        x -> (streamifyBody(init, oldToNewInputs), ready, delay)
+      .mapProducers({ case (_, (init, ready, delay)) =>
+        (streamifyBody(init, oldToNewInputs), ready, delay)
       })
       .tchk()
       .asInstanceOf[StmBuild]
@@ -334,6 +334,8 @@ object Streamifier {
         newValid,
         newAccumulators,
         newProducers
+        // I think there's nothing to do about the sink annotation, for instance, since none of
+        // the existing accumulators should be removed
       )(annotations = withStreamifiedProducers.annotations)
     }
   }
@@ -343,8 +345,8 @@ object Streamifier {
       inputs: Set[Param]
   ): Set[Param] = {
     // Ignore producer streams
-    val withoutProducers = stm.mapProducers({ case (y, (_, next, delay)) =>
-      y -> (False /* ignore */, next, delay)
+    val withoutProducers = stm.mapProducers({ case (_, (_, next, delay)) =>
+      (False /* ignore */, next, delay)
     })
     inputs
       .filter(_.typ.isData)

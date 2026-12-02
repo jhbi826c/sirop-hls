@@ -67,9 +67,9 @@ object LetStmMover {
                 pullOutLet(
                   s.mapProducers({ case (y, (stm, ready, delay)) =>
                     if (y == x) {
-                      y -> (newOut, ready, delay)
+                      (newOut, ready, delay)
                     } else {
-                      y -> (stm, ready, delay)
+                      (stm, ready, delay)
                     }
                   })
                 )
@@ -79,7 +79,7 @@ object LetStmMover {
           }
         }
         val withTransformedProducers = s.mapProducers({
-          case (x, (stm, ready, delay)) => x -> (moveUp(stm), ready, delay)
+          case (_, (stm, ready, delay)) => (moveUp(stm), ready, delay)
         })
         pullOutLet(withTransformedProducers)
       case LetStm(bufSize, x, in, out) =>
@@ -155,8 +155,8 @@ object LetStmMover {
                   .count({ case (stm, _, _) => stm.freeVars.contains(x) })
                 if (count == 1) {
                   s.mapProducers({
-                    case (y, (stm, ready, delay)) if stm.freeVars.contains(x) =>
-                      y -> (
+                    case (_, (stm, ready, delay)) if stm.freeVars.contains(x) =>
+                      (
                         pullOutStmBuild(
                           LetStm(let.bufSize, let.x, let.in, stm)()
                         ),

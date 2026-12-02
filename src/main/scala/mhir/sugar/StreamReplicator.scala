@@ -196,6 +196,11 @@ object StreamReplicator {
         VecBuild(m, Function(i, stm.nextData.subPreserveType(subs))())().tchk()
       )
     }
+    val newAnnotations = stm.annotations.map(a =>
+      a.map({ e =>
+        VecBuild(m, Function(i, e.subPreserveType(subs))())().tchk()
+      })
+    )
     val s = StmBuild(
       stm.n,
       stm.delay,
@@ -204,7 +209,7 @@ object StreamReplicator {
       stm.valid,
       newAccumulators,
       newProducers
-    )(annotations = stm.annotations)
+    )(annotations = newAnnotations)
     assert(
       !s.freeVars.contains(i),
       "there should be no more free occurrences of the vector index i"

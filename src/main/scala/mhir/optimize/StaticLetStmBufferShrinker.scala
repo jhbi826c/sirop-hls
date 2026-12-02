@@ -55,7 +55,7 @@ class StaticLetStmBufferShrinker(
                 s" (${s.producers.keySet} vs ${producersLat.keySet})"
             )
             s.mapProducers({ case (x, (stm, ready, delay)) =>
-              x -> (shrinkBuffers(stm, producersLat(x)), ready, delay)
+              (shrinkBuffers(stm, producersLat(x)), ready, delay)
             })
           case LatencyLetStm(latency, inLat, outLat) =>
             assert(
