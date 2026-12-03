@@ -49,8 +49,8 @@ case class EnabledStmFissionPass(scheduler: StmOutputScheduler)
       case s: StmBuild =>
         fissionStmBuild(
           s
-            .mapProducers({ case (x, (s, ready, delay)) =>
-              x -> (fission(s), ready, delay)
+            .mapProducers({ case (_, (s, ready, delay)) =>
+              (fission(s), ready, delay)
             })
             .tchk()
             .asInstanceOf[StmBuild]

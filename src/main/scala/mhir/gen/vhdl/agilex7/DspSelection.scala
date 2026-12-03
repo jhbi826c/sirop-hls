@@ -149,9 +149,6 @@ case class DspSelection(scheduler: StmOutputScheduler) {
     //    (C2) The width of the chainin/chainout ports cannot exceed 44 bits.
     // ---------------------------------------------------------------------
     // (C2) Check bitwidths
-    // TODO! I need to check the output type too.
-    //       If the output is small enough (<= 64 bits), I can emit a DSP with both result and chainout.
-    //       If the output is too big, I guess I can just skip the chainout port.
     val resultTyp = loopVars.foldLeft(outVar.typ)({ case (typ, _) =>
       val TyVec(elemTyp, _) = typ
       elemTyp

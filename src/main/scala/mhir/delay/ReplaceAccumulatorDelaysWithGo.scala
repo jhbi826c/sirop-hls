@@ -16,7 +16,7 @@ class ReplaceAccumulatorDelaysWithGo(go: Option[Param]) {
       case s0: StmBuild =>
         val s1 = s0
           .mapProducers({ case (x, (stm, ready, delay)) =>
-            x -> (this.apply(stm), ready, delay)
+            (this.apply(stm), ready, delay)
           })
           .tchk()
           .asInstanceOf[StmBuild]

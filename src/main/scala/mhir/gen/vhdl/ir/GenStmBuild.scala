@@ -23,7 +23,7 @@ case class GenStmBuild(
     valid: Expr,
     intermediates: ListMap[Param, Intermediate],
     // TODO: Define some kind of ProducerIntermediate and then get rid of this list of producers?
-    producers: Map[Param, (Param, Expr)]
+    producers: ListMap[Param, (Param, Expr)]
 ) {
 
   def freeVars: Set[Param] = {

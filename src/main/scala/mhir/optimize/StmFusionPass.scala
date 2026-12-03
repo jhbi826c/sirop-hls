@@ -49,8 +49,8 @@ class GreedyStmFusionPass(
         val candidates = s.producers
           .collect({ case (x, (_: StmBuild, _, _)) => x })
         val withFusedProducers = s
-          .mapProducers({ case (x, (s, ready, delay)) =>
-            x -> (fuse(s), ready, delay)
+          .mapProducers({ case (_, (s, ready, delay)) =>
+            (fuse(s), ready, delay)
           })
           .tchk()
           .asInstanceOf[StmBuild]
@@ -87,8 +87,8 @@ case class StmSourceFusionPass(simplifier: StmBuildSimplifier)
     val result = stm match {
       case s: StmBuild =>
         val withFusedProducers = s
-          .mapProducers({ case (x, (s, ready, delay)) =>
-            x -> (fuse(s), ready, delay)
+          .mapProducers({ case (_, (s, ready, delay)) =>
+            (fuse(s), ready, delay)
           })
           .tchk()
           .asInstanceOf[StmBuild]

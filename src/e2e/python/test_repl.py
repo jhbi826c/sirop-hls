@@ -273,7 +273,7 @@ def main(files: list[Path], actual_dir: Path, save: bool) -> None:
             expanded_files.append(f)
         else:
             raise ValueError(f"{f.as_posix()} is neither a file nor a directory")
-    files = expanded_files
+    files = sorted(expanded_files)
     # Run tests
     common_directory = os.path.commonpath([p.parent for p in files])
     errors = 0

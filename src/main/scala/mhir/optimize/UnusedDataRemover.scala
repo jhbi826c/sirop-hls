@@ -203,8 +203,8 @@ object EnabledUnusedDataRemover extends UnusedDataRemover {
         s2
           .mapProducers({
             case (x, (s, ready, delay)) if x.typ.isInstanceOf[TyStm] =>
-              x -> (doRemoveUnusedData(s), ready, delay)
-            case eqn => eqn
+              (doRemoveUnusedData(s), ready, delay)
+            case (_, eqn) => eqn
           })
           .tchk()
           .asInstanceOf[StmBuild]

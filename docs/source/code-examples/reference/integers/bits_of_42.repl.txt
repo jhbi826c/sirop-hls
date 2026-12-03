@@ -4,5 +4,7 @@
 [false, true, false, true, false, true, false]v
 > bits(42:i7)  // 0b0101010
 [false, true, false, true, false, true, false]v
-> bits(-42:i7) // 0b1010110
+>
+> x = -42:i7
+> bits(x) // 0b1010110
 [true, false, true, false, true, true, false]v

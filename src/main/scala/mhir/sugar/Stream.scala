@@ -463,8 +463,8 @@ private[sugar] case class StmReset(
           repeatExternalInputs(out, inputStreams + x)
         )()
       case s: StmBuild =>
-        s.mapProducers({ case (x, (s, ready, delay)) =>
-          x -> (repeatExternalInputs(s, inputStreams), ready, delay)
+        s.mapProducers({ case (_, (s, ready, delay)) =>
+          (repeatExternalInputs(s, inputStreams), ready, delay)
         })
       case _ =>
         ???

@@ -7,12 +7,18 @@ trait StmBuildUtils {
   implicit class StmBuildUtilsImplicit(stm: StmBuild) {
 
     def removeVarsExcept(keep: Set[Param]): StmBuild = {
+      // No canonicalization should be required here
+      implicit val c: Canonicalizer = NoOpCanonicalizer
+      val varsToRemove = this.stm.accumulators.keySet.diff(keep)
+      val subs = varsToRemove.map(x => x -> Undefined(x.typ)).toMap[Expr, Expr]
+      val newAnnotations =
+        this.stm.annotations.map(a => a.map(_.subPreserveType(subs)))
       this.stm.copy(
         accumulators = this.stm.accumulators
           .filter({ case (x, _) => keep.contains(x) }),
         producers = this.stm.producers
           .filter({ case (x, _) => keep.contains(x) })
-      )(typ = Missing, annotations = this.stm.annotations)
+      )(typ = Missing, annotations = newAnnotations)
     }
 
     /** Construct a new <code>StmBuild</code> that is equivalent to this one but
@@ -61,6 +67,8 @@ trait StmBuildUtils {
             replacements.getOrElse(x, x).rebuild(x.typ).asInstanceOf[Param]
           y -> (stm, ready.subPreserveType(subs), delay)
         })
+      val newAnnotations =
+        this.stm.annotations.map(_.map(_.subPreserveType(subs)))
       StmBuild(
         this.stm.n,
         this.stm.delay,
@@ -69,7 +77,7 @@ trait StmBuildUtils {
         newValid,
         newAccumulators,
         newProducers
-      )(this.stm.typ, this.stm.annotations)
+      )(this.stm.typ, newAnnotations)
     }
 
     def replaceVars(replacements: Map[Param, Expr]): StmBuild = {
@@ -217,19 +225,29 @@ trait StmBuildUtils {
     }
 
     def mapAccumulators(
-        f: (Param, (Expr, Expr, Expr)) => (Param, (Expr, Expr, Expr))
+        f: (Param, (Expr, Expr, Expr)) => (Expr, Expr, Expr)
     ): StmBuild = {
-      this.stm.copy(accumulators = this.stm.accumulators.map(f.tupled))(
+      this.stm.copy(
+        accumulators = this.stm.accumulators
+          .map({ case (x, v) => x -> f(x, v) })
+      )(
         typ = Missing,
+        // Nothing to do in the sink annotation, for example, because f cannot add, remove, or
+        // rename any existing accumulator variables
         annotations = this.stm.annotations
       )
     }
 
     def mapProducers(
-        f: (Param, (Expr, Expr, Expr)) => (Param, (Expr, Expr, Expr))
+        f: (Param, (Expr, Expr, Expr)) => (Expr, Expr, Expr)
     ): StmBuild = {
-      this.stm.copy(producers = this.stm.producers.map(f.tupled))(
+      this.stm.copy(
+        producers = this.stm.producers
+          .map({ case (x, v) => x -> f(x, v) })
+      )(
         typ = Missing,
+        // Nothing to do in the sink annotation, for example, because f cannot add, remove, or
+        // rename any existing producer variables
         annotations = this.stm.annotations
       )
     }

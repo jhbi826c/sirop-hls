@@ -2,6 +2,7 @@ package mhir.delay
 
 import com.typesafe.scalalogging.Logger
 import mhir.ir._
+import mhir.optimize.{PartialEvalPass => PE}
 
 /** Analysis for finding the latency of each node in the pipeline.
   *
@@ -202,24 +203,29 @@ object LatencyAnalysis {
       s: StmBuild,
       handshake: Boolean
   ): Map[Param, Int] = {
-    s.producers.flatMap({
-      case (x, (_, _, IntCst(delay)))       => Some(x -> delay.toInt)
-      case (x, (_, _, delay)) if !handshake =>
-        // TODO: support non-static delay annotations?
-        throw new IllegalArgumentException(
-          s"non-static delay annotation $delay (on producer $x) is not supported yet"
-        )
-      case (x, p) => guessProducerDelay(p).map(x -> _)
-    })
+    s.producers
+      .map({ case (x, (p, ready, delay)) =>
+        x -> (p, ready, PE.partialEval(delay))
+      })
+      .flatMap({
+        case (x, (_, _, IntCst(delay)))       => Some(x -> delay.toInt)
+        case (x, (_, _, delay)) if !handshake =>
+          // TODO: support non-static delay annotations?
+          throw new IllegalArgumentException(
+            s"non-static delay annotation $delay (on producer $x) is not supported yet"
+          )
+        case (x, p) => guessProducerDelay(p).map(x -> _)
+      })
   }
 
   def getOutDelay(s: StmBuild, handshake: Boolean): Option[Int] = {
-    s.delay match {
+    val name = s.nameAnnotation.getOrElse("sbuild")
+    PE.partialEval(s.delay) match {
       case IntCst(delay)       => Some(delay.toInt)
       case delay if !handshake =>
         // TODO: support non-static delay annotations?
         throw new IllegalArgumentException(
-          s"non-static delay annotation $delay (for sbuild output) is not supported yet"
+          s"non-static delay annotation $delay (for output of $name) is not supported yet"
         )
       case _ => guessOutDelay(s)
     }

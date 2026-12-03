@@ -12,7 +12,7 @@ Programs are written in a functional style using "parallel patterns." For exampl
 
 ```
 $ sirop
-Welcome to the Sirop REPL (v2.3.0)!
+Welcome to the Sirop REPL (v2.4.1)!
 Type 'exit' or press Ctrl+D to exit.
 > u = [1:u8, 2:u8, 3:u8, 4:u8]s
 > v = [5:u8, 6:u8, 7:u8, 8:u8]s

@@ -1,6 +1,8 @@
 package mhir.ir
 
 import java.util.concurrent.atomic.AtomicLong
+import scala.annotation.elidable
+import scala.annotation.elidable.ASSERTION
 
 /** A node in the IR.
   *
@@ -1020,8 +1022,21 @@ case class StmBuild(
     }
   }
 
-  lazy val namesDefinedHere: Set[Param] = {
+  val namesDefinedHere: Set[Param] = {
     this.accumulators.keySet ++ this.producers.keySet
+  }
+
+  assertNoFreeVarsInSink()
+
+  @elidable(ASSERTION)
+  private def assertNoFreeVarsInSink(): Unit = {
+    annotations
+      .collect({ case SinkAnnotation(sink) => sink })
+      .foreach({ sink =>
+        val freeVars = sink.freeVars.diff(this.namesDefinedHere)
+        val str = freeVars.toSeq.map(_.name).sorted.mkString(", ")
+        assert(freeVars.isEmpty, s"sink annotation has free variables: $str")
+      })
   }
 
   def initOrStm(x: Param): Expr = {

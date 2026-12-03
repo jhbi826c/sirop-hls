@@ -690,12 +690,54 @@ class ExprTests extends AnyFunSuite {
         r1 -> (z, a - 1, Tuple()())
       ),
       Map()
-    )()
+    )().annotate(SinkAnnotation(Tuple(a, r0)()))
     val renamed = original.renameVars
     assert(original alphaEquals renamed)
     assert(
       original.namesDefinedHere.intersect(renamed.namesDefinedHere).isEmpty
     )
+  }
+
+  test("StmBuild:ReplaceVars") {
+    val x = Param("x")(U8)
+    val original = StmBuild(
+      n = C(10)(),
+      delay = Tuple()(),
+      initData = Undefined(Missing),
+      nextData = x,
+      True,
+      Map(
+        x -> (C(42)(U8), x, Tuple()())
+      ),
+      Map()
+    )().annotate(SinkAnnotation(x)).tchk().asInstanceOf[StmBuild]
+    val updated = original.replaceVars(Map(x -> C(42)(U8)))
+    // It's a bit sketchy to replace a variable that's mentioned in the sink annotation, but
+    // maybe sometimes it's justified.
+    // At least, the replaceVars() method should probably not throw an exception or anything.
+    assert(mhir.eval.eval(updated) == mhir.eval.eval(original))
+  }
+
+  test("StmBuild:RemoveVars") {
+    val x = Param("x")(U8)
+    val y = Param("y")(U8)
+    val original = StmBuild(
+      n = C(10)(),
+      delay = Tuple()(),
+      initData = Undefined(Missing),
+      nextData = Sum(C(42)(U8), y)(),
+      True,
+      Map(
+        x -> (C(42)(U8), Sum(C(1)(U8), x)(), Tuple()()),
+        y -> (C(0)(U8), Sum(C(1)(U8), y)(), Tuple()())
+      ),
+      Map()
+    )().annotate(SinkAnnotation(x)).tchk().asInstanceOf[StmBuild]
+    val updated = original.removeVarsExcept(Set(y))
+    // It's a bit sketchy to remove a variable that's mentioned in the sink annotation, but
+    // maybe sometimes it's justified.
+    // At least, the removeVarsExcept() method should probably not throw an exception or anything.
+    assert(mhir.eval.eval(updated) == mhir.eval.eval(original))
   }
 
   test("StmBuild:AddOutputCounter") {

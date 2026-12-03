@@ -213,9 +213,9 @@ class EnabledLatencyMatcher(
                       )
                   }
                 }
-                x -> (newP, ready, delayExpr)
+                (newP, ready, delayExpr)
               case _ =>
-                x -> (p, ready, delayExpr)
+                (p, ready, delayExpr)
             }
           })
           .tchk()

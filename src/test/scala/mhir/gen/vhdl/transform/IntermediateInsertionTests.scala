@@ -54,7 +54,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
           )
         )
       ),
-      producers = Map(
+      producers = ListMap(
         p -> (p, True)
       )
     )
@@ -77,7 +77,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
         ),
         sdata -> StmDataIntermediate(p)
       ),
-      producers = Map(
+      producers = ListMap(
         p -> (p, True)
       )
     )
@@ -99,7 +99,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
           Sum(C(5)(U8), Mux(b, C(42)(U8), C(0)(U8))())().tchk()
         )
       ),
-      producers = Map()
+      producers = ListMap()
     )
     val actual = IntermediateInsertion(original)
 
@@ -121,7 +121,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
         ite -> MuxIntermediate(b, C(42)(U8), C(0)(U8)),
         x -> ExprIntermediate(Sum(C(5)(U8), ite)().tchk())
       ),
-      producers = Map()
+      producers = ListMap()
     )
     assert(actual == expected)
   }
@@ -191,7 +191,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
       intermediates = ListMap(
         acc -> ExprAccumulator(None, ExprIntermediate(StmData(p)().tchk()))
       ),
-      producers = Map(
+      producers = ListMap(
         p -> (p, True)
       )
     )
@@ -240,7 +240,7 @@ class IntermediateInsertionTests extends AnyFunSuite {
           )
         )
       ),
-      producers = Map(
+      producers = ListMap(
         p -> (p, True)
       )
     )
