@@ -1,7 +1,7 @@
 package mhir.optimize
 
 import com.typesafe.scalalogging.Logger
-import mhir.delay.{Latency, LatencyAnalysis, LatencyConcrete, LatencyMatcher}
+import mhir.delay.{Latency, LatencyAnalysis, LatencyMatcher}
 import mhir.ir._
 import mhir.logging.time
 import mhir.optimize.cost.SimpleDelayCostModel
@@ -74,14 +74,7 @@ class Optimizer(
     val s4 = {
       val s3_1 = shiftRegisterShrinker.applyRecursively(s3)
       val s3_2 = simplifier.simplify(s3_1)
-      val s3_3 = letStmSimplifier.simplifyAll(s3_2)
-      // TODO: shift register shrinking tends to result in a bunch of duplicate let bindings, as in
-      //    letstm[n] s1 = ... in
-      //    letstm[n] s2 = s1 in
-      //    letstm[n] s3 = s2 in
-      //    ...
-      //  Will this cause problems for resource usage?
-      s3_3
+      s3_2
     }
 
     val (s5, delayUpdates) = {

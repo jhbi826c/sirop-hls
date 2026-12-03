@@ -87,17 +87,10 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
 
   def applyOnce(stm: StmBuild): Expr = {
     val shrinker = new Shrinker()
-    val newStm = shrinker.runAndMutateBindings(stm)
-    shrinker.bindings.foldRight[Expr](newStm)({ case ((x, e), acc) =>
-      val TyStm(_, n) = e.typ
-      LetStm(n, x, e, acc)().tchk()
-    })
+    shrinker.runAndMutateBindings(stm)
   }
 
   private class Shrinker {
-
-    // Note that the order of the bindings matters!
-    var bindings: Seq[(Param, Expr)] = Seq()
 
     def runAndMutateBindings(stm: StmBuild): StmBuild = {
       val shiftRegisters = stm.accumulators
@@ -202,8 +195,8 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
       // We'll need to change the delay of any producers feeding into the shift
       // register.
       // If a producer is used in the shift register and also elsewhere, then
-      // make a copy so we can change the delay going into the shift register
-      // but preserve the delay elsewhere.
+      // we would need to make a copy so we can change the delay going into
+      // the shift register but preserve the delay elsewhere.
       val producersToCopy = vDependencies
         .filter(stm.producers.contains)
         .filter({ x =>
@@ -235,10 +228,20 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
         })
       // TODO: use lazy vals to avoid unnecessary evaluation of the above code?
       val ok = !input.freeVars.contains(v) &&
+        // It is NOT a good idea to duplicate the producers, at least not by default; it can lead
+        // to some very unintuitive behaviour during latency matching.
+        // For example, suppose there's an input stream S which is used only once in the program.
+        // The programmer will probably expect that, if they choose the right latency for S, no
+        // latency matching will be required.
+        // Alas, if the shift register shrinker duplicates S, they'll probably end up with two
+        // uses of S with different delays.
+        // No matter what delay annotation the programmer chooses, the compiler will always
+        // complain there's a latency mismatch.
+        producersToCopy.isEmpty &&
         // TODO: also support cases where some other accumulator is feeding into the shift register?
         //       Would need to be careful about which producers' delays to update and which to preserve.
         //       Would also need to carefully consider whether it's worth it:
-        //       it might require duplicating the accumulator (similarly to duplicating the producers).
+        //       it might require duplicating the accumulator
         !vDependencies.exists(stm.accumulators.contains) &&
         // TODO: also support some cases where the initial value is not undefined?
         //       Maybe if all the elements equal some constant and the heads of the relevant producers are
@@ -248,15 +251,6 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
         updatedDelaysWillBeValid
       if (!ok) {
         stm
-      } else if (producersToCopy.nonEmpty) {
-        stm
-        // TODO: Is this case important? It seems like a bad idea to make multiple copies of a
-        //       producer with different delays; it could mess up latency matching, for example.
-        // shrinkShiftRegister(
-        //   this.copyProducers(stm, v, producersToCopy),
-        //   v,
-        //   newLen
-        // )
       } else {
         val elemTyp = input.typ
         val newV = Param(v.prefix)(TyVec(elemTyp, C(newLen)()))
@@ -318,44 +312,6 @@ class EnabledShiftRegisterShrinker(delayCostModel: SimpleDelayCostModel)
             })
         )(annotations = newAnnotations).tchk().asInstanceOf[StmBuild]
       }
-    }
-
-    // TODO! Is this no longer used?
-    private def copyProducers(
-        stm: StmBuild,
-        shift: Param,
-        producersToCopy: Set[Param]
-    ): StmBuild = {
-      require(stm.accumulators.contains(shift))
-      require(producersToCopy.forall(stm.producers.contains))
-      val copies = producersToCopy.map(x => x -> x.freshCopy)
-      val producersToAdd = copies.flatMap({ case (xOld, xNew) =>
-        val (s, ready, delay) = stm.producers(xOld)
-        val x = s match {
-          case s: Param => s.freshCopy
-          case _        => Param("s")(s.typ)
-        }
-        this.bindings = this.bindings :+ (x -> s)
-        Seq(
-          xOld -> (x, ready, delay),
-          xNew -> (x, ready, delay)
-        )
-      })
-      val subs = copies.toMap[Expr, Expr]
-      StmBuild(
-        stm.n,
-        stm.delay,
-        stm.initData,
-        stm.nextData,
-        stm.valid,
-        stm.accumulators.map({
-          case (y, (init, next, ready)) if y == shift =>
-            val newNext = next.subPreserveType(subs)
-            y -> (init, newNext, ready)
-          case eqn => eqn
-        }),
-        (stm.producers -- producersToCopy) ++ producersToAdd
-      )(annotations = stm.annotations).tchk().asInstanceOf[StmBuild]
     }
   }
 
