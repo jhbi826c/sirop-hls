@@ -83,3 +83,7 @@ bin/
 /src/test/vhdl/
 /src/test/verilog/
 /src/test/resources/generated_benchmarks/
+
+# direnv
+.envrc
+.direnv/
