@@ -47,14 +47,28 @@ Output Arguments:
 
   --out:vhdl DIR                   emit VHDL code in the given directory
   --out:vhdl:run-sim               run the VHDL testbench after codegen
+                                   (with Questa for Intel, xsim for Xilinx)
+  --out:vhdl:vendor (intel|xilinx) the FPGA toolchain to generate a project for
+                                   (default: intel). intel emits a Quartus
+                                   project; xilinx emits a Vivado build script
+                                   (build.tcl) and .xdc file, never emits
+                                   vendor-specific DSP blocks, and assumes
+                                   DSPs can compute c + x*y (but not
+                                   ax*ay + bx*by) in one cycle.
   --out:vhdl:family                the value for the FAMILY assignment in the
-                                   .qsf file (default: %{OUT_VHDL_FAMILY_DEFAULT}%)
+                                   .qsf file (default: %{OUT_VHDL_FAMILY_DEFAULT}%).
+                                   Intel only.
   --out:vhdl:device                the value for the DEVICE assignment in the
-                                   .qsf file (default: %{OUT_VHDL_DEVICE_DEFAULT}%)
-  --out:vhdl:fmax                  the target Fmax, in MHz (default: %{OUT_VHDL_FMAX_DEFAULT}%)
+                                   .qsf file (Intel; default: %{OUT_VHDL_DEVICE_DEFAULT}%)
+                                   or the Vivado part (Xilinx; default:
+                                   %{OUT_VHDL_XILINX_DEVICE_DEFAULT}%)
+  --out:vhdl:fmax                  the target Fmax, in MHz (default: %{OUT_VHDL_FMAX_DEFAULT}%
+                                   for Intel, %{OUT_VHDL_XILINX_FMAX_DEFAULT}% for Xilinx)
   --out:vhdl:no-virtual-pins       don't mark the ports of the top-level entity
-                                   as virtual pins
-  --out:vhdl:append-qsf            append the given settings to the .qsf file
+                                   as virtual pins (for Xilinx: don't
+                                   synthesize out of context)
+  --out:vhdl:append-qsf            append the given settings to the .qsf file.
+                                   Intel only.
   --out:vhdl:absorb-out-reg        absorb the final output register into the
                                    preceding shift register, even if there is
                                    something like a logical AND in between.

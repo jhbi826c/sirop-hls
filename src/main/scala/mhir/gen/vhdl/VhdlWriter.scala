@@ -29,6 +29,107 @@ object VhdlWriter {
       designDir: Path,
       options: VhdlGeneratorOptions
   ): Unit = {
+    options.vendor match {
+      case IntelFpga  => emitQuartusProjectFiles(dir, designDir, options)
+      case XilinxFpga => emitVivadoProjectFiles(dir, designDir, options)
+    }
+  }
+
+  /** Name of the file (relative to the project directory) listing the design
+    * files in a valid compilation order, one per line.
+    */
+  val COMPILE_ORDER_FILE: String = "compile_order.txt"
+
+  private def emitVivadoProjectFiles(
+      dir: Path,
+      designDir: Path,
+      options: VhdlGeneratorOptions
+  ): Unit = {
+    val topName = options.topName
+    val sources = compileOrder(os.list(designDir).filter(_.ext == "vhd"))
+      .map(_.relativeTo(dir).toString)
+    os.write(dir / COMPILE_ORDER_FILE, sources.map(_ + "\n"))
+    os.write(
+      dir / s"$topName.xdc",
+      f"create_clock -name ${options.clock} -period ${options.clockPeriod}%.3f [get_ports ${options.clock}]\n"
+    )
+    // Vivado puts "work" in xil_defaultlib, which VHDL code can still refer to
+    // as work
+    val libraryCmd =
+      if (options.library == "work") ""
+      else
+        s"set_property library ${options.library} [get_files -all *.vhd]\n"
+    // Equivalent to marking every top-level port as a virtual pin in Quartus
+    val oocCmd =
+      if (options.virtualPins)
+        "set_property -name {STEPS.SYNTH_DESIGN.ARGS.MORE OPTIONS}" +
+          " -value {-mode out_of_context} -objects [get_runs synth_1]\n"
+      else ""
+    os.write(
+      dir / "create_project.tcl",
+      Source
+        .fromResource("mhir/gen/create_project.tcl")
+        .mkString
+        .replace("%{TOP}%", topName)
+        .replace("%{PART}%", options.device)
+        .replace("%{SOURCES}%", sources.map("    " + _).mkString("\n"))
+        .replace("%{XDC}%", s"$topName.xdc")
+        .replace("%{LIBRARY_CMD}%", libraryCmd)
+        .replace("%{OOC_CMD}%", oocCmd)
+    )
+    os.write(
+      dir / "build.tcl",
+      Source
+        .fromResource("mhir/gen/build.tcl")
+        .mkString
+        .replace("%{TOP}%", topName)
+    )
+  }
+
+  /** Sort VHDL files so that every file comes after the files declaring the
+    * packages and entities it uses. The Questa script leaves this to vcom's
+    * `-autoorder` flag, but xvhdl compiles files in the order given.
+    */
+  private[vhdl] def compileOrder(files: Seq[Path]): Seq[Path] = {
+    val declRegex = """(?im)^\s*(?:entity|package)\s+(\w+)\s+is\b""".r
+    val useRegex = """(?i)\buse\s+\w+\.(\w+)\.""".r
+    val instRegex = """(?i):\s*entity\s+(?:\w+\.)?(\w+)""".r
+    val sorted = files.sortBy(_.last)
+    val contents = sorted.map(f => f -> os.read(f)).toMap
+    val declaredIn: Map[String, Path] = sorted
+      .flatMap(f =>
+        declRegex.findAllMatchIn(contents(f)).map(_.group(1).toLowerCase -> f)
+      )
+      .toMap
+    val deps: Map[Path, Set[Path]] = sorted
+      .map({ f =>
+        val names = (useRegex.findAllMatchIn(contents(f)) ++
+          instRegex.findAllMatchIn(contents(f))).map(_.group(1).toLowerCase)
+        f -> names.flatMap(declaredIn.get).filter(_ != f).toSet
+      })
+      .toMap
+    var remaining = sorted
+    var ordered = Seq[Path]()
+    while (remaining.nonEmpty) {
+      val (ready, notReady) =
+        remaining.partition(f => deps(f).forall(ordered.contains))
+      if (ready.isEmpty) {
+        // Circular dependency (should not happen): give up on sorting the rest
+        ordered ++= notReady
+        remaining = Seq()
+      } else {
+        ordered ++= ready
+        remaining = notReady
+      }
+    }
+    ordered
+  }
+
+  private def emitQuartusProjectFiles(
+      dir: Path,
+      designDir: Path,
+      options: VhdlGeneratorOptions
+  ): Unit = {
     val topName = options.topName
     os.write(
       dir / s"$topName.qpf",

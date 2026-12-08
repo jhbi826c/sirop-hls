@@ -1,0 +1,18 @@
+.PHONY: simulation
+simulation:
+	./scripts/test_vhdl.sh . -v
+
+# Create vivado_proj/*.xpr without running anything
+.PHONY: project
+project:
+	vivado -mode batch -nojournal -nolog -source create_project.tcl
+
+# Create the project, then run synthesis and implementation
+.PHONY: synthesis
+synthesis:
+	mkdir -p output_files
+	vivado -mode batch -nojournal -log output_files/vivado.log -source build.tcl
+
+.PHONY: clean
+clean:
+	rm -rf xsim.dir .Xil webtalk* *.jou *.log *.pb *.wdb xsim_gui.tcl sim_output.log

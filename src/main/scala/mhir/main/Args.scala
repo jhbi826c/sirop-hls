@@ -1,7 +1,7 @@
 package mhir.main
 
 import ch.qos.logback.classic.Level
-import mhir.gen.vhdl.VhdlGeneratorOptions
+import mhir.gen.vhdl.{FpgaVendor, IntelFpga, VhdlGeneratorOptions, XilinxFpga}
 import mhir.ir.FileError
 import mhir.main.shared._
 import mhir.optimize.OptimizerOptions
@@ -41,6 +41,7 @@ object Args {
     var simplifyNames: Boolean = false
     var vhdlDir: Option[String] = None
     var runVhdlSim: Option[Boolean] = None
+    var vhdlVendor: FpgaVendor = IntelFpga
     var vhdlFamily: Option[String] = None
     var vhdlDevice: Option[String] = None
     var vhdlFmax: Option[Int] = None
@@ -74,7 +75,7 @@ object Args {
     var staticallyShrinkLetStmBuffers = true
     var maxLetStmBufSize: Option[Int] = None
     var balanceBinOpTrees = true
-    var madd = true
+    var madd: Option[Boolean] = None
     var assumeThroughputsMatch = false
 
     while (mutArgs.nonEmpty) {
@@ -142,6 +143,19 @@ object Args {
           }
         case "--out:vhdl:run-sim" =>
           runVhdlSim = Some(true)
+        case "--out:vhdl:vendor" =>
+          mutArgs.drop(1).headOption match {
+            case Some(name) =>
+              vhdlVendor = FpgaVendor.fromName(name).getOrElse {
+                throw new BadArgsException(
+                  s"unknown value for ${mutArgs.head}: '$name'" +
+                    s" (expected one of: ${FpgaVendor.all.map(_.name).mkString(", ")})"
+                )
+              }
+              numToDrop = 2
+            case None =>
+              throw new BadArgsException(s"missing value for ${mutArgs.head}")
+          }
         case "--out:vhdl:family" =>
           mutArgs.drop(1).headOption match {
             case Some(family) =>
@@ -330,7 +344,7 @@ object Args {
         case "--opt:no-balance-binop-trees" =>
           balanceBinOpTrees = false
         case "--opt:no-madd" =>
-          madd = false
+          madd = Some(false)
         case "--opt:assume-throughputs-match" =>
           assumeThroughputsMatch = true
         case a =>
@@ -464,8 +478,26 @@ object Args {
     if (targets.isEmpty && src.nonEmpty) {
       throw new BadArgsException("no compilation targets specified")
     }
+    if (vhdlVendor == XilinxFpga) {
+      if (vhdlFamily.isDefined) {
+        throw new BadArgsException(
+          "--out:vhdl:family is only valid for Intel devices." +
+            " For Xilinx, give the part with --out:vhdl:device instead."
+        )
+      }
+      if (vhdlAppendQsf.nonEmpty) {
+        throw new BadArgsException(
+          "--out:vhdl:append-qsf is only valid for Intel devices"
+        )
+      }
+    }
     val vhdlOptions = {
-      val opt0 = VhdlGeneratorOptions(appendQsf = vhdlAppendQsf)
+      val opt0 = VhdlGeneratorOptions(
+        appendQsf = vhdlAppendQsf,
+        vendor = vhdlVendor,
+        device = vhdlVendor.defaultDevice,
+        fmax = vhdlVendor.defaultFmax
+      )
       val opt1 = vhdlFamily match {
         case Some(family) => opt0.copy(deviceFamily = family)
         case None         => opt0
@@ -507,7 +539,9 @@ object Args {
         staticallyShrinkLetStmBuffers = staticallyShrinkLetStmBuffers,
         maxLetStmBufSize = maxLetStmBufSize,
         balanceBinOpTrees = balanceBinOpTrees,
-        madd = madd,
+        madd = madd.getOrElse(vhdlVendor.defaultMadd),
+        // --opt:no-madd also disables single multiply-accumulates (c + x*y)
+        mac = madd.getOrElse(vhdlVendor.defaultMac),
         targetFmaxMHz = vhdlOptions.fmax,
         assumeThroughputsMatch = (
           // The Aetherling compiler guarantees that each producer/consumer pair
@@ -553,8 +587,6 @@ object Args {
 
   private[main] def printFullUsage(): Unit = {
     val defaultFamily = VhdlGeneratorOptions.DEFAULT_FAMILY
-    val defaultDevice = VhdlGeneratorOptions.DEFAULT_DEVICE
-    val defaultFmax = VhdlGeneratorOptions.DEFAULT_FMAX
     this.printShortUsage()
     println()
     val longHelpText = scala.io.Source
@@ -564,8 +596,13 @@ object Args {
     println(
       longHelpText
         .replace("%{OUT_VHDL_FAMILY_DEFAULT}%", defaultFamily)
-        .replace("%{OUT_VHDL_DEVICE_DEFAULT}%", defaultDevice)
-        .replace("%{OUT_VHDL_FMAX_DEFAULT}%", defaultFmax.toString)
+        .replace("%{OUT_VHDL_DEVICE_DEFAULT}%", IntelFpga.defaultDevice)
+        .replace("%{OUT_VHDL_FMAX_DEFAULT}%", IntelFpga.defaultFmax.toString)
+        .replace("%{OUT_VHDL_XILINX_DEVICE_DEFAULT}%", XilinxFpga.defaultDevice)
+        .replace(
+          "%{OUT_VHDL_XILINX_FMAX_DEFAULT}%",
+          XilinxFpga.defaultFmax.toString
+        )
     )
   }
 }

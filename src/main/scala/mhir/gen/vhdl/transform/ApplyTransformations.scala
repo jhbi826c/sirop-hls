@@ -23,11 +23,18 @@ object ApplyTransformations {
     val pipe2 = time("adding vector bounds checks", Level.DEBUG) {
       pipe1.mapSbuilds(BoundsCheckInsertion.apply)
     }
-    val pipe3 = options.deviceFamily match {
+    val pipe3 = (options.vendor, options.deviceFamily) match {
       case _ if !options.emitDspIpBlocks =>
         logger.debug("DSP selection is disabled")
         pipe2
-      case "Agilex 7" =>
+      case (XilinxFpga, _) =>
+        // Leave multiplications as the VHDL * operator, which Vivado maps to
+        // DSP48 blocks by itself
+        logger.debug(
+          "DSP selection is not currently implemented for Xilinx devices"
+        )
+        pipe2
+      case (IntelFpga, "Agilex 7") =>
         time(s"mapping multiplications to Agilex 7 DSP blocks", Level.DEBUG) {
           val pass = agilex7.DspSelection(
             StmOutputScheduler(
@@ -37,7 +44,7 @@ object ApplyTransformations {
           )
           pipe2.mapSbuilds(pass.apply)
         }
-      case family =>
+      case (IntelFpga, family) =>
         logger.debug(
           s"DSP selection is not currently implemented for FPGA family '$family'"
         )

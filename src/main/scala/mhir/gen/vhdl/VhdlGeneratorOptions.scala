@@ -17,16 +17,20 @@ import scala.io.Source
   * @param handshake
   *   whether to use the handshake (ready/valid) protocol. If `false`, the
   *   `ready` and `valid` ports will be omitted for the entire design.
+  * @param vendor
+  *   the FPGA vendor whose toolchain the generated project targets.
   * @param deviceFamily
-  *   value for the FAMILY setting in the .qsf file.
+  *   value for the FAMILY setting in the .qsf file. Only used for Intel.
   * @param device
-  *   value for the DEVICE setting in the .qsf file.
+  *   value for the DEVICE setting in the .qsf file (Intel), or the part passed
+  *   to Vivado (Xilinx).
   * @param fmax
   *   the target Fmax, in MHz.
   * @param virtualPins
-  *   whether to mark the ports of the top-level entity as virtual pins.
+  *   whether to mark the ports of the top-level entity as virtual pins. For
+  *   Xilinx, this synthesizes the design out of context instead.
   * @param appendQsf
-  *   settings to append to the .qsf file.
+  *   settings to append to the .qsf file. Only used for Intel.
   * @param emitDspIpBlocks
   *   try to emit DSP IP blocks for multiplications, if the [[deviceFamily]] is
   *   supported.
@@ -38,6 +42,7 @@ case class VhdlGeneratorOptions(
     reset: String = "rst",
     outName: Option[String] = None,
     handshake: Boolean = true,
+    vendor: FpgaVendor = IntelFpga,
     deviceFamily: String = VhdlGeneratorOptions.DEFAULT_FAMILY,
     device: String = VhdlGeneratorOptions.DEFAULT_DEVICE,
     fmax: Int = VhdlGeneratorOptions.DEFAULT_FMAX,
@@ -61,6 +66,6 @@ case class VhdlGeneratorOptions(
 object VhdlGeneratorOptions {
 
   val DEFAULT_FAMILY: String = "Agilex 7"
-  val DEFAULT_DEVICE: String = "AGIC040R39A1E1VC"
-  val DEFAULT_FMAX: Int = 480
+  val DEFAULT_DEVICE: String = IntelFpga.defaultDevice
+  val DEFAULT_FMAX: Int = IntelFpga.defaultFmax
 }

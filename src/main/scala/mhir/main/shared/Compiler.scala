@@ -7,7 +7,12 @@ import mhir.delay._
 import mhir.eval.{Evaluator, TestError, TestRunner}
 import mhir.gen._
 import mhir.gen.vhdl.test._
-import mhir.gen.vhdl.{VhdlGenerator, VhdlGeneratorOptions}
+import mhir.gen.vhdl.{
+  IntelFpga,
+  VhdlGenerator,
+  VhdlGeneratorOptions,
+  XilinxFpga
+}
 import mhir.ir._
 import mhir.logging.{time, time2}
 import mhir.optimize._
@@ -180,12 +185,16 @@ object Compiler {
               VhdlTestRunner.testExistingProject(outDir, options.vhdl)
             val moreInfoMsg =
               "For more details, try running './scripts/test_vhdl.sh . -v' in the generated VHDL directory."
+            val (compilerName, simulatorName) = options.vhdl.vendor match {
+              case IntelFpga  => ("vcom", "vsim")
+              case XilinxFpga => ("xvhdl", "xelab/xsim")
+            }
             result match {
               case TestPassed =>
                 logger.info("VHDL testbench passed!")
               case MissingVcom =>
                 throw TestError(
-                  "vcom does not seem to be working." +
+                  s"$compilerName does not seem to be working." +
                     " Is it installed and in your PATH?"
                 )
               case DesignCompileFailed =>
@@ -194,7 +203,7 @@ object Compiler {
                 )
               case MissingVsim =>
                 throw TestError(
-                  "vsim does not seem to be working." +
+                  s"$simulatorName does not seem to be working." +
                     " Is it installed and in your PATH?"
                 )
               case TestbenchCompileFailed =>

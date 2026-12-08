@@ -128,15 +128,22 @@ object VhdlTestRunner {
     val scriptsDir = dir / "scripts"
     os.makeDir.all(scriptsDir)
     val testShPath = scriptsDir / "test_vhdl.sh"
+    val (testShResource, makefileResource) = options.vendor match {
+      case IntelFpga =>
+        ("mhir/gen/vhdl/test_vhdl.sh", "mhir/gen/vhdl/Makefile")
+      case XilinxFpga =>
+        ("mhir/gen/vhdl/test_vhdl_xsim.sh", "mhir/gen/vhdl/Makefile.xilinx")
+    }
     os.write.over(
       testShPath,
       Source
-        .fromResource("mhir/gen/vhdl/test_vhdl.sh")
+        .fromResource(testShResource)
         .mkString
         .replace("%{LIBRARY}%", options.library),
       perms = "rwxrwxr-x"
     )
-    if (compileIpBlocks) {
+    // The IP blocks compiled by this script are Intel-specific
+    if (compileIpBlocks && options.vendor == IntelFpga) {
       os.write.over(
         scriptsDir / "compile_ip_blocks.sh",
         Source.fromResource("mhir/gen/vhdl/compile_ip_blocks.sh").mkString,
@@ -145,7 +152,7 @@ object VhdlTestRunner {
     }
     os.write.over(
       dir / "Makefile",
-      Source.fromResource("mhir/gen/vhdl/Makefile").mkString
+      Source.fromResource(makefileResource).mkString
     )
     testShPath
   }
