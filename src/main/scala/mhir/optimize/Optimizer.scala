@@ -137,7 +137,8 @@ object Optimizer {
       BinOpTreeBalancingPassWithLogging(binOpBalancer)
     val delayCostModel = SimpleDelayCostModel(
       targetFmaxMHz = options.targetFmaxMHz,
-      madd = options.madd
+      madd = options.madd,
+      mac = options.mac
     )
     val fusionPass = StmFusionPass(
       simplifier = stmBuildSimplifier,

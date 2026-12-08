@@ -95,6 +95,47 @@ class SimpleDelayCostModelTests extends AnyFunSuite {
     assert(cost <= modelWithMadd.MaxCost)
   }
 
+  // Mac only (e.g., Xilinx DSP48) ---------------------------------------------
+
+  private val modelWithMacOnly = SimpleDelayCostModel(
+    targetFmaxMHz = 175,
+    madd = false,
+    mac = true
+  )
+
+  test("MacDisabled:MulAccumulate") {
+    val e = Sum(Z(I16), Prod(X(I16), Y(I16))())().tchk().lower
+    assert(modelWithoutMadd.cost(e) > modelWithoutMadd.MaxCost)
+  }
+
+  test("MacOnly:MulAccumulate") {
+    val e = Sum(Z(I16), Prod(X(I16), Y(I16))())().tchk().lower
+    val cost = modelWithMacOnly.cost(e)
+    assert(cost > 0)
+    assert(cost <= modelWithMacOnly.MaxCost)
+  }
+
+  test("MacOnly:WrappingMulAccumulate") {
+    val e = ((X(I16) *% Y(I16)) +% Z(I16)).tchk().lower
+    val cost = modelWithMacOnly.cost(e)
+    assert(cost > 0)
+    assert(cost <= modelWithMacOnly.MaxCost)
+  }
+
+  test("MacOnly:TwoProductsIsTooMuch") {
+    val e = Sum(Prod(X(I16), Y(I16))(), Prod(Z(I16), W(I16))())().tchk().lower
+    assert(modelWithMacOnly.cost(e) > modelWithMacOnly.MaxCost)
+  }
+
+  test("MacOnly:TwoProductsPlusAccumulatorIsTooMuch") {
+    val e = Sum(
+      ParamStore("c")(I16),
+      Prod(X(I16), Y(I16))(),
+      Prod(Z(I16), W(I16))()
+    )().tchk().lower
+    assert(modelWithMacOnly.cost(e) > modelWithMacOnly.MaxCost)
+  }
+
   // Model takes Fmax into account ---------------------------------------------
 
   test("Fmax:TwoAdditions:175MHz") {

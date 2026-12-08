@@ -23,7 +23,10 @@ package mhir.optimize
   *   whether to balance trees of binary operators.
   * @param madd
   *   whether the DSPs on the target device support multiplication and addition
-  *   in one cycle.
+  *   in one cycle, including two multiplications (e.g., `ax*ay + bx*by`).
+  * @param mac
+  *   whether the DSPs on the target device support a single multiply-accumulate
+  *   (`c + x*y`) in one cycle. Implied by [[madd]].
   * @param targetFmaxMHz
   *   the target Fmax, in MHz.
   * @param assumeThroughputsMatch
@@ -44,7 +47,8 @@ case class OptimizerOptions(
     balanceBinOpTrees: Boolean,
     madd: Boolean,
     targetFmaxMHz: Long,
-    assumeThroughputsMatch: Boolean
+    assumeThroughputsMatch: Boolean,
+    mac: Boolean = false
 )
 
 /** Companion object for [[OptimizerOptions]].

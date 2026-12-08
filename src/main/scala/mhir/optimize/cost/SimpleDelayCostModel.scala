@@ -8,11 +8,20 @@ import mhir.typecheck.TypeCheck
   *
   * @param madd
   *   whether the DSPs on the target device support multiplication and addition
-  *   in one cycle.
+  *   in one cycle, including two multiplications (e.g., `ax*ay + bx*by + c`).
+  *   Implies [[mac]].
   * @param targetFmaxMHz
   *   the target Fmax, in MHz.
+  * @param mac
+  *   whether the DSPs on the target device support a single multiply-accumulate
+  *   (`c + x*y`) in one cycle. Implied by [[madd]]. Set it alone for DSPs like
+  *   the Xilinx DSP48E2, which support `c + x*y` but not `ax*ay + bx*by`.
   */
-case class SimpleDelayCostModel(targetFmaxMHz: Long, madd: Boolean) {
+case class SimpleDelayCostModel(
+    targetFmaxMHz: Long,
+    madd: Boolean,
+    mac: Boolean = false
+) {
 
   // I initially chose the costs with the MaxCost being 100 and the target
   // Fmax being 175 MHz.
@@ -65,7 +74,7 @@ case class SimpleDelayCostModel(targetFmaxMHz: Long, madd: Boolean) {
         MaxCost + Seq(ax, ay, bx, by, c).map(cost(staticVars, varCosts)).max
       case MulAdd(a1, a2, b1, b2) if this.madd =>
         MaxCost + Seq(a1, a2, b1, b2).map(cost(staticVars, varCosts)).max
-      case MulAccumulate(c, x, y) if this.madd =>
+      case MulAccumulate(c, x, y) if this.madd || this.mac =>
         MaxCost + Seq(c, x, y).map(cost(staticVars, varCosts)).max
       case AnyAdd(terms @ _*) =>
         val adderDelay = log2(terms.length) * SumCost
