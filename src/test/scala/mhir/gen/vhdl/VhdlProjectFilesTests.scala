@@ -1,7 +1,11 @@
 package mhir.gen.vhdl
 
 import mhir.canonicalize._
-import mhir.gen.vhdl.test.VhdlTestRunner
+import mhir.gen.vhdl.test.{
+  DirectTestInput,
+  VhdlTestRunner,
+  VhdlTestbenchGenerator
+}
 import mhir.ir._
 import mhir.sugar._
 import mhir.typecheck._
@@ -116,6 +120,23 @@ class VhdlProjectFilesTests extends AnyFunSuite {
     assertBefore(order, "dual_port_ram.vhd", "multi_consumer_ram.vhd")
     assertBefore(order, "multi_consumer_ram.vhd", "letstm_buf.vhd")
     assert(order.last == "top.vhd")
+  }
+
+  test("Only Xilinx testbenches wait for GSR") {
+    val f = TyStm(U8, 4) ::+ (s => SimpleMap(s, x => x + C(5)(U8)))
+    val inputs = Seq(Seq(DirectTestInput((1 to 4).map(i => Some(C(i)(U8))))))
+    def testbench(vendor: FpgaVendor): String = {
+      val options = VhdlGeneratorOptions(vendor = vendor)
+      val dir = emit(f, options)
+      VhdlTestbenchGenerator.makeTestbench(inputs, f, dir, options = options)
+      os.read(os.list(dir / "test").filter(_.ext == "vhd").head)
+    }
+    assert(
+      """wait for 100 ns;\s*run_test_0;""".r
+        .findFirstIn(testbench(XilinxFpga))
+        .isDefined
+    )
+    assert(!testbench(IntelFpga).contains("wait for 100 ns;"))
   }
 
   test("Xilinx test scripts use xsim") {

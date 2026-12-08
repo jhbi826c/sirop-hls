@@ -192,11 +192,21 @@ object VhdlTestbenchGenerator {
     val testProcedureCalls = io.tests.indices
       .map(i => s"run_test_$i;")
       .mkString("\n\n")
+    // In post-synthesis and post-implementation simulations, Vivado holds every
+    // register in its initial state for the first 100 ns (global set/reset,
+    // GSR). Inputs given during that time would be silently lost.
+    val waitForGsr = options.vendor match {
+      case XilinxFpga =>
+        "    -- Wait for the global set/reset (GSR) to be released in Xilinx\n" +
+          "    -- netlist simulations\n" +
+          "    wait for 100 ns;\n"
+      case IntelFpga => ""
+    }
     val mainTestProcess =
       s"""main : process
          |${indent(testCaseProcedures, 2)}
          |begin
-         |$testProcedureCalls
+         |$waitForGsr$testProcedureCalls
          |
          |    wait until falling_edge(clk);
          |    test_done <= true;
